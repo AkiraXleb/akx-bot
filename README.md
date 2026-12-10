@@ -1,0 +1,123 @@
+# AKX StickerBot 🎬➡️🔊
+
+Bot de WhatsApp que convierte videos en **stickers con sonido**. Lo montas en tu casa, en tu propio celular Android (con Termux) o en un PC.
+
+Hecho por **AkiraXleb** con **Claude**.
+
+- 🔊 Stickers animados con el audio del video incluido (los nuevos *sound stickers* de WhatsApp)
+- 🏷️ Nombre personalizado para cada sticker
+- 📱 Corre en Android sin PC (Termux)
+- 🔒 Solo funciona en chats privados y solo donde lo actives con `.akx on`
+- 🚫 **Nunca** responde en grupos, comunidades, canales, estados ni listas de difusión
+
+> ⚠️ **Aviso:** usa [Baileys](https://github.com/WhiskeySockets/Baileys), una librería **no oficial** de WhatsApp. WhatsApp podría suspender el número que la usa. Lo más seguro es usar un **número secundario** para el bot. Úsalo bajo tu propia responsabilidad.
+
+---
+
+## 📱 Instalación en Android (Termux)
+
+1. Instala **Termux** desde **[F-Droid](https://f-droid.org/packages/com.termux/)** (la versión de Play Store está desactualizada y falla).
+2. Abre Termux y ejecuta:
+
+```bash
+pkg update -y && pkg install -y git
+git clone https://github.com/AkiraXleb/akx-stickerbot.git
+cd akx-stickerbot
+bash termux-setup.sh
+```
+
+3. Inicia el bot:
+
+```bash
+bash iniciar.sh
+```
+
+**Para que Android no lo cierre:** en Ajustes, quita la optimización de batería para Termux y deja su notificación activa.
+
+## 💻 Instalación en PC (Windows / Linux / Mac)
+
+Necesitas [Node.js](https://nodejs.org) 20 o superior y [Git](https://git-scm.com).
+
+```bash
+git clone https://github.com/AkiraXleb/akx-stickerbot.git
+cd akx-stickerbot
+npm install
+npm start
+```
+
+En PC, ffmpeg viene incluido automáticamente.
+
+---
+
+## 🔗 Vincular WhatsApp
+
+Al iniciar por primera vez, el bot pregunta el número de WhatsApp que va a usar:
+
+```
+📱 Número del WhatsApp del bot con código de país (ej: 56912345678)
+```
+
+- **Con número** → te da un código de 8 caracteres. En WhatsApp: **Dispositivos vinculados → Vincular dispositivo → "Vincular con número de teléfono"** y escribe el código. Funciona desde el mismo celular.
+- **Vacío** → muestra un QR para escanear.
+
+La sesión queda guardada en la carpeta `auth/`. **No la compartas ni la subas a ningún lado**: da acceso a tu WhatsApp.
+
+## ▶️ Activar el bot en un chat
+
+El bot está **apagado en todos los chats** hasta que lo actives. En un chat privado escribe:
+
+| Comando | Qué hace |
+|---|---|
+| `.akx on` | Activa el bot en este chat |
+| `.akx off` | Lo desactiva |
+
+Los chats activados se recuerdan aunque reinicies el bot.
+
+## 🎬 Comandos de stickers
+
+Manda un video (o responde a uno) con:
+
+| Comando | Qué hace |
+|---|---|
+| `!s` | Sticker con sonido (5 s, recortado al centro) |
+| `!s fit` | Video entero, con bordes |
+| `!s 3-8` | Del segundo 3 al 8 (máx 10 s) |
+| `!s hd` | Más fluido (hasta 1 MB; puede no verse en algunos celulares) |
+| `!s mudo` | Sin sonido |
+| `!s mp4` | Además manda el MP4 512×512 |
+| `!s Gato bailando` | Le pone nombre al sticker |
+| `!s hd 0-8 Gato bailando` | Todo combinado (**el nombre va al final**) |
+| `!s ayuda` | Muestra la ayuda |
+
+Quien recibe el sticker lo toca para escuchar el sonido. Necesita una versión de WhatsApp que ya tenga los stickers con sonido; si no, le llega como sticker normal.
+
+**Tip:** mientras más corto el clip, más FPS. WhatsApp limita el peso de los stickers animados a ~500 KB.
+
+## ⚙️ Personalizar
+
+Al inicio de `index.js`:
+
+```js
+const STICKER_AUTHOR = 'Bot - Claude&AKX';  // autor que aparece en los stickers
+const DEFAULT_NAME = 'AKX StickerBot';      // nombre si no escribes uno
+const PREFIX = '!s';                        // comando para crear stickers
+```
+
+También puedes pasar el número por variable de entorno para no escribirlo cada vez:
+
+```bash
+BOT_NUMBER=56912345678 bash iniciar.sh
+```
+
+## 🛠️ Problemas comunes
+
+| Problema | Solución |
+|---|---|
+| `WhatsApp rechazó el código` | Revisa el número (con código de país, sin `+`) y espera 5–10 min antes de reintentar |
+| `Sesión cerrada` | Borra la carpeta `auth` (`rm -rf auth`) y vuelve a vincular |
+| `No encontré ffmpeg` | En Termux: `pkg install ffmpeg` |
+| El bot no responde | ¿Escribiste `.akx on` en ese chat? ¿Es un chat privado? |
+
+## 📄 Licencia
+
+[MIT](LICENSE) © AkiraXleb

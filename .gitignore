@@ -1,0 +1,13 @@
+# Dependencias
+node_modules/
+
+# Sesión de WhatsApp: NUNCA subir (da acceso a tu cuenta)
+auth/
+
+# Datos locales del bot (chats activados)
+data/
+
+# Varios
+*.log
+.env
+.DS_Store
