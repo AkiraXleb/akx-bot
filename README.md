@@ -79,15 +79,15 @@ Manda un video (o responde a uno) con:
 
 | Comando | Qué hace |
 |---|---|
-| `!s` | Sticker con sonido (5 s, recortado al centro) |
-| `!s fit` | Video entero, con bordes |
-| `!s 3-8` | Del segundo 3 al 8 (máx 10 s) |
-| `!s hd` | Más fluido (hasta 1 MB; puede no verse en algunos celulares) |
-| `!s mudo` | Sin sonido |
-| `!s mp4` | Además manda el MP4 512×512 |
-| `!s Gato bailando` | Le pone nombre al sticker |
-| `!s hd 0-8 Gato bailando` | Todo combinado (**el nombre va al final**) |
-| `!s ayuda` | Muestra la ayuda |
+| `.s` | Sticker con sonido (5 s, recortado al centro) |
+| `.s fit` | Video entero, con bordes |
+| `.s 3-8` | Del segundo 3 al 8 (máx 10 s) |
+| `.s hd` | Más fluido (hasta 1 MB; puede no verse en algunos celulares) |
+| `.s mudo` | Sin sonido |
+| `.s mp4` | Además manda el MP4 512×512 |
+| `.s Gato bailando` | Le pone nombre al sticker |
+| `.s hd 0-8 Gato bailando` | Todo combinado (**el nombre va al final**) |
+| `.s ayuda` | Muestra la ayuda |
 
 Quien recibe el sticker lo toca para escuchar el sonido. Necesita una versión de WhatsApp que ya tenga los stickers con sonido; si no, le llega como sticker normal.
 
@@ -98,9 +98,9 @@ Quien recibe el sticker lo toca para escuchar el sonido. Necesita una versión d
 Al inicio de `index.js`:
 
 ```js
-const STICKER_AUTHOR = 'Bot - Claude&AKX';  // autor que aparece en los stickers
+const STICKER_AUTHOR = 'AKX & CLD';  // autor que aparece en los stickers
 const DEFAULT_NAME = 'AKX StickerBot';      // nombre si no escribes uno
-const PREFIX = '!s';                        // comando para crear stickers
+const PREFIX = '.s';                        // comando para crear stickers
 ```
 
 También puedes pasar el número por variable de entorno para no escribirlo cada vez:

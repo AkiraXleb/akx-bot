@@ -1,4 +1,4 @@
-// AKX StickerBot — manda un video con "!s" y te devuelve el sticker
+// AKX StickerBot — manda un video con ".s" y te devuelve el sticker
 // Baileys 7 es ESM, se carga con import()
 let prepareWAMessageMedia, generateWAMessageFromContent, Browsers, makeWASocket, useMultiFileAuthState, DisconnectReason, downloadMediaMessage, fetchLatestBaileysVersion;
 async function loadBaileys() {
@@ -40,9 +40,9 @@ let useQr = false;
 let savedNumber = '';
 
 const logger = pino({ level: 'silent' });
-const PREFIX = '!s';
+const PREFIX = '.s';
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
-const STICKER_AUTHOR = 'Bot - Claude&AKX';   // autor que aparece en todos los stickers
+const STICKER_AUTHOR = 'AKX & CLD';   // autor que aparece en todos los stickers
 const DEFAULT_NAME = 'AKX StickerBot';       // nombre si no escribes uno
 
 const HELP = `*AKX StickerBot* 🎬➡️🏷️
@@ -50,16 +50,16 @@ _Apágalo con *.akx off*_
 
 Manda un video (o responde a uno) con:
 
-• *!s* → sticker recortado al centro
-• *!s fit* → video entero con bordes
-• *!s 3* → empieza en el segundo 3
-• *!s 3-8* → del segundo 3 al 8 (máx 10 s; por defecto 5 s)
+• *.s* → sticker recortado al centro
+• *.s fit* → video entero con bordes
+• *.s 3* → empieza en el segundo 3
+• *.s 3-8* → del segundo 3 al 8 (máx 10 s; por defecto 5 s)
   _Mientras más corto, más FPS_
-• *!s hd* → más fluido (más pesado, puede no verse en algunos celulares)
-• *!s mudo* → sticker sin sonido
-• *!s mp4* → además te mando el MP4 512×512
-• *!s Gato bailando* → le pone nombre al sticker
-• *!s hd 0-8 Gato bailando* → todo combinado
+• *.s hd* → más fluido (más pesado, puede no verse en algunos celulares)
+• *.s mudo* → sticker sin sonido
+• *.s mp4* → además te mando el MP4 512×512
+• *.s Gato bailando* → le pone nombre al sticker
+• *.s hd 0-8 Gato bailando* → todo combinado
   _El nombre va al final, después de las opciones_
 
 Te devuelvo el sticker con sonido 🔊 (toca el sticker para escucharlo)\nAutor: ${STICKER_AUTHOR}`;
@@ -89,7 +89,7 @@ function getText(m) {
   ).trim();
 }
 
-// "!s hd 3-8 Gato bailando" -> { mode, start, duration, hd, name }
+// ".s hd 3-8 Gato bailando" -> { mode, start, duration, hd, name }
 // Las opciones van primero; desde la primera palabra que no es opción, todo es el nombre.
 function parseArgs(text) {
   const parts = text.slice(PREFIX.length).trim().split(/\s+/).filter(Boolean);
@@ -203,7 +203,7 @@ async function handle(sock, msg) {
   if (lower === '.akx on') {
     activeChats.add(jid);
     saveChats();
-    return sock.sendMessage(jid, { text: `✅ *AKX StickerBot activado* en este chat.\nManda un video con *!s* o escribe *!s ayuda*.` }, { quoted: msg });
+    return sock.sendMessage(jid, { text: `✅ *AKX StickerBot activado* en este chat.\nManda un video con *.s* o escribe *.s ayuda*.` }, { quoted: msg });
   }
   if (lower === '.akx off') {
     activeChats.delete(jid);
@@ -212,8 +212,8 @@ async function handle(sock, msg) {
   }
 
   if (!activeChats.has(jid)) return; // apagado en este chat: ignora todo
-  if (!lower.startsWith(PREFIX)) return;
-  if (lower === '!s help' || lower === '!s ayuda') {
+  if (lower !== PREFIX && !lower.startsWith(PREFIX + ' ')) return; // solo ".s" exacto, no ".salir" etc.
+  if (lower === '.s help' || lower === '.s ayuda') {
     return sock.sendMessage(jid, { text: HELP }, { quoted: msg });
   }
 
