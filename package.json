@@ -1,7 +1,7 @@
 {
   "name": "akx-bot",
-  "version": "1.0.0",
-  "description": "Bot de WhatsApp modular: stickers con sonido, descargas de TikTok y comandos propios. Funciona en Android (Termux) y PC.",
+  "version": "1.1.0",
+  "description": "Bot de WhatsApp modular y bilingüe (ES/EN): stickers con sonido, descargas de TikTok, YouTube, Instagram y X. Android (Termux) y PC.",
   "main": "index.js",
   "scripts": {
     "start": "node launcher.js",
@@ -26,13 +26,24 @@
     "url": "https://github.com/AkiraXleb/akx-bot.git"
   },
   "keywords": [
-    "whatsapp",
-    "bot",
-    "stickers",
-    "sound-stickers",
-    "tiktok",
     "baileys",
+    "bilingual",
+    "bot",
+    "downloader",
     "ffmpeg",
-    "termux"
-  ]
+    "instagram",
+    "sound-stickers",
+    "sticker-maker",
+    "stickers",
+    "termux",
+    "tiktok",
+    "twitter",
+    "whatsapp",
+    "whatsapp-bot",
+    "youtube"
+  ],
+  "bugs": {
+    "url": "https://github.com/AkiraXleb/akx-bot/issues"
+  },
+  "homepage": "https://github.com/AkiraXleb/akx-bot#readme"
 }

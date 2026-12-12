@@ -1,0 +1,10 @@
+name: 💡 Idea de comando / Command idea
+description: Propón algo nuevo / Suggest something new
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: ¿Qué debería hacer? / What should it do?
+      placeholder: ".recuerda 30m sacar la ropa → el bot te avisa a la hora"
+    validations: { required: true }

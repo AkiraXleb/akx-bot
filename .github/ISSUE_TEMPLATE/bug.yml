@@ -1,0 +1,29 @@
+name: 🐞 Algo no funciona / Something is broken
+description: Reporta un error del bot / Report a bug
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ⚠️ **No pegues** tu número, tu carpeta `auth/` ni tu `cookies.txt`. / **Do not paste** your number, your `auth/` folder or `cookies.txt`.
+  - type: input
+    id: command
+    attributes:
+      label: Comando usado / Command used
+      placeholder: ".yt mp3 https://youtu.be/..."
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: Qué pasó / What happened
+      description: Lo que respondió el bot o lo que ves en la consola. / What the bot answered or what you see in the console.
+    validations: { required: true }
+  - type: input
+    id: env
+    attributes:
+      label: Dónde corre / Where it runs
+      description: "Ej: Termux (Android 14), Windows 11, Linux"
+  - type: input
+    id: ver
+    attributes:
+      label: Versión (.ping) / Version (.ping)

@@ -1,8 +1,16 @@
 <p align="center">
-  <img src="assets/logo.png" alt="AKX Bot" width="200">
+  <img src="assets/banner.png" alt="AKX Bot — stickers con sonido, descargas y más" width="100%">
 </p>
 
-<h1 align="center">AKX Bot 🤖</h1>
+<p align="center">
+  <a href="https://github.com/AkiraXleb/akx-bot/actions/workflows/test.yml"><img src="https://github.com/AkiraXleb/akx-bot/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
+  <img src="https://img.shields.io/badge/node-%E2%89%A520-3c873a" alt="Node 20+">
+  <img src="https://img.shields.io/badge/idiomas-ES%20%7C%20EN-7c5cff" alt="ES | EN">
+  <img src="https://img.shields.io/badge/Android-Termux-3ddc84" alt="Termux">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-blue" alt="MIT"></a>
+</p>
+
+<p align="center"><b>🇪🇸 Español</b> · <a href="#english">🇬🇧 English</a></p>
 
 Bot de WhatsApp **modular y bilingüe (español / English)**: stickers con sonido, descargas de TikTok, YouTube, Instagram y X, y lo que tú le agregues. Lo montas en tu casa, en tu propio celular Android (con Termux) o en un PC.
 
@@ -20,6 +28,25 @@ Hecho por **AkiraXleb** con **Claude**.
 - 🚫 **Nunca** responde en grupos, comunidades, canales, estados ni listas de difusión
 
 > ⚠️ **Aviso:** usa [Baileys](https://github.com/WhiskeySockets/Baileys), una librería **no oficial** de WhatsApp. WhatsApp podría suspender el número que la usa. Lo más seguro es usar un **número secundario** para el bot. Úsalo bajo tu propia responsabilidad.
+
+## ✨ Así se usa
+
+```text
+tú:   .akx on
+bot:  ✅ AKX Bot activado en este chat. Escribe .menu para ver qué puedo hacer.
+
+tú:   [video] .s 0-5 Gato bailando      → sticker con sonido 🔊
+tú:   .yt https://youtu.be/...          → el video (hasta 720p)
+tú:   .yt mp3 https://youtu.be/...      → solo el audio 🎧
+tú:   .tt <link> s hd                   → TikTok directo a sticker
+tú:   .lang en                          → now in English
+```
+
+| 🎬 Stickers | 📥 Descargas | ✨ Extras |
+|---|---|---|
+| `.s` video o foto | `.yt` YouTube | `.mp3` audio de un video |
+| `.img` sticker → foto | `.tt` TikTok | `.qr` código QR |
+| nombre y autor propios | `.ig` Instagram · `.x` X | `.lang` idioma · `.ping` estado |
 
 ---
 
@@ -243,3 +270,19 @@ BOT_NUMBER=56912345678 bash iniciar.sh
 ## 📄 Licencia
 
 [MIT](LICENSE) © AkiraXleb
+
+---
+
+<a id="english"></a>
+## 🇬🇧 English
+
+**AKX Bot** is a modular, bilingual (ES/EN) WhatsApp bot you host yourself on an Android phone (Termux) or a PC.
+
+- 🔊 Sound stickers from videos (`.s`), photos to stickers, stickers to photos (`.img`)
+- 📥 Downloads from **TikTok, YouTube, Instagram and X** (video, MP3, quality, or straight to sticker)
+- 🌐 Each chat picks its language: `.lang en` / `.lang es`
+- 🧭 `.menu` with categories and examples, `.command help` for details, typo suggestions
+- 🔒 Private chats only, and only where you type `.akx on`. **Never** in groups
+- 🧩 Every command is one file in `commands/`; see [CONTRIBUTING](CONTRIBUTING.md)
+
+**Quick start (PC):** install Node 20+ and Git, then `git clone https://github.com/AkiraXleb/akx-bot.git`, `cd akx-bot`, `npm install`, `npm start` and enter the bot's phone number to get the pairing code. Use a **secondary number**: the bot relies on an unofficial library, so use it at your own risk. The Spanish sections above have the full guide (Termux, cookies, auto-update, creating your own command).
