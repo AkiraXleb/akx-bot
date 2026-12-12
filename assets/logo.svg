@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="512" height="512" role="img" aria-label="AKX StickerBot">
+  <defs>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <path d="M68 20 H172 A48 48 0 0 1 220 68 V150 L150 220 H68 A48 48 0 0 1 20 172 V68 A48 48 0 0 1 68 20 Z" fill="#07070a" stroke="#ff1744" stroke-width="6" stroke-linejoin="round" filter="url(#glow)"/>
+  <polygon points="220,150 150,220 150,150" fill="#1f1f2a" stroke="#ff1744" stroke-width="5" stroke-linejoin="round"/>
+  <g fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,-4)">
+    <path transform="translate(-4,0)" d="M48 118 L70 62 L92 118 M57 98 H83"/>
+    <path d="M104 62 V118 M136 62 L106 92 M117 84 L138 118"/>
+    <path transform="translate(4,0)" d="M150 62 L190 118 M190 62 L150 118"/>
+  </g>
+  <g fill="#ff1744">
+    <rect x="74" y="148" width="9" height="16" rx="4.5"/>
+    <rect x="90" y="138" width="9" height="36" rx="4.5"/>
+    <rect x="106" y="128" width="9" height="56" rx="4.5"/>
+    <rect x="122" y="138" width="9" height="36" rx="4.5"/>
+    <rect x="138" y="148" width="9" height="16" rx="4.5"/>
+  </g>
+</svg>

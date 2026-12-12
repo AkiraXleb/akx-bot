@@ -1,4 +1,8 @@
-# AKX StickerBot 🎬➡️🔊
+<p align="center">
+  <img src="assets/logo.png" alt="AKX StickerBot" width="200">
+</p>
+
+<h1 align="center">AKX StickerBot 🎬➡️🔊</h1>
 
 Bot de WhatsApp que convierte videos en **stickers con sonido**. Lo montas en tu casa, en tu propio celular Android (con Termux) o en un PC.
 
