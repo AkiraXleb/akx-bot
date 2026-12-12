@@ -7,6 +7,7 @@ const qrcode = require('qrcode-terminal');
 const config = require('../config');
 const chats = require('./chats');
 const jobs = require('./jobs');
+const ratelimit = require('./ratelimit');
 const { unwrap, getText } = require('./messages');
 const { loadCommands, buildHelp, suggest } = require('./commands');
 const { makeT, lookup } = require('./i18n');
@@ -57,6 +58,7 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
 
     const ctx = {
       sock, jid, msg, m, text, args, config, baileys, logger: log, lang,
+      senders: [jid, msg.key.remoteJidAlt].filter(Boolean), // posibles identificadores del que escribe (para la lista de permitidos)
       chats: chatStore,
       commands: commands.list,
       t: makeT(cmd, lang, { bot: config.BOT_NAME }),   // ctx.t('clave', { var: valor }) → texto en el idioma del chat
@@ -72,6 +74,9 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
     // Ayuda de cada comando: ".s ayuda" / ".s help"
     const help = lookup(cmd, lang, 'help');
     if (help && /^(ayuda|help|\?)$/i.test(args)) return ctx.reply(ctx.t('help'));
+
+    // Los comandos pesados (marcados con heavy: true) tienen un límite por minuto
+    if (cmd.heavy && !ratelimit.allow(jid, config.RATE_LIMIT_PER_MIN)) return ctx.reply(ctx.t('ratelimit'));
 
     try {
       await cmd.run(ctx);

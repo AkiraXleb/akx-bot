@@ -14,6 +14,7 @@ Hecho por **AkiraXleb** con **Claude**.
 - 📥 Descarga de **TikTok, YouTube, Instagram y X** (video o solo audio MP3), o lo convierte directo en sticker
 - 🌐 **Español e inglés**: cada chat elige su idioma con `.lang`
 - 🧭 Menú por categorías con ejemplos, y sugerencias si te equivocas al escribir un comando
+- 🖼️ Fotos a sticker, sticker a foto (`.img`), audio de videos y stickers (`.mp3`), códigos QR (`.qr`) y `.ping`
 - 📱 Corre en Android sin PC (Termux)
 - 🔒 Solo funciona en chats privados y solo donde lo actives con `.akx on`
 - 🚫 **Nunca** responde en grupos, comunidades, canales, estados ni listas de difusión
@@ -81,6 +82,9 @@ El bot está **apagado en todos los chats** hasta que lo actives. En un chat pri
 
 Los chats activados se recuerdan aunque reinicies el bot.
 
+**Bot privado (opcional):** si defines la variable `AKX_ALLOWED` con tus números (`AKX_ALLOWED=56912345678,5491122334455`), solo esos números pueden hacer `.akx on`. Va en el entorno y no en el código, para no publicar números en el repo.
+**Límite por minuto:** los comandos pesados (stickers, descargas, `.mp3`...) tienen un tope por chat (`RATE_LIMIT_PER_MIN` en `config.js`) para que nadie sature el bot.
+
 ## 🧰 Comandos
 
 Escribe **`.menu`** en el chat para ver todo agrupado por categorías, y **`.<comando> ayuda`** (por ejemplo `.yt ayuda`) para los detalles de cada uno. Si te equivocas de una letra, el bot te sugiere el comando correcto.
@@ -104,6 +108,16 @@ Manda un video (o responde a uno) con:
 Quien recibe el sticker lo toca para escuchar el sonido. Necesita una versión de WhatsApp que ya tenga los stickers con sonido; si no, le llega como sticker normal.
 
 **Tip:** mientras más corto el clip, más FPS. WhatsApp limita el peso de los stickers animados a ~500 KB.
+
+### 🧰 Más herramientas
+
+| Comando | Qué hace |
+|---|---|
+| `.s` con una **foto** | Sticker normal (también `fit` y nombre) |
+| `.img` (respondiendo a un sticker) | Lo convierte en foto PNG (solo stickers normales) |
+| `.mp3` (respondiendo a un video, nota de voz o sticker con sonido) | Te manda el audio en MP3 |
+| `.qr <texto o link>` | Genera un código QR |
+| `.ping` | Estado: versión, tiempo encendido, yt-dlp y ffmpeg |
 
 ### 🌐 Idioma (`.lang`)
 
@@ -191,6 +205,10 @@ core/             conexión, enrutador, idiomas (i18n + locales), chats activado
 lib/              herramientas: conversión de video, EXIF, descargador (yt-dlp), stickers
 tests/            pruebas con un WhatsApp simulado  →  npm test
 ```
+
+## 🔐 Privacidad
+
+El repo no lleva datos personales: la sesión de WhatsApp (`auth/`), los chats activados (`data/`) y tus cookies (`cookies.txt`) están en `.gitignore` y nunca se suben. Las pruebas (`npm test`) incluso revisan que no se cuele ningún número real ni correo en el código. Si haces un fork, no subas esas carpetas.
 
 ## ⚙️ Personalizar
 

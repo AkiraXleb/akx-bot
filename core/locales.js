@@ -39,6 +39,9 @@ module.exports = {
     'dl.caption.plain': '📥 Descargado con {bot}',
     'dl.noaudio': '⚠️ Ese video no tiene audio que extraer.',
 
+    'ratelimit': '⏳ Vas muy rápido. Espera un momento antes de pedir otra cosa (límite por minuto).',
+    'akx.denied': '🚫 Este bot es privado: tu número no está en la lista de permitidos.',
+
     'sticker.noaudio': '🔇 Ese video no tiene audio, te lo mandé sin sonido.',
     'sticker.big': '⚠️ El video es muy pesado (máx 50 MB).',
   },
@@ -80,6 +83,9 @@ module.exports = {
     'dl.caption': '📥 {title}\n_{bot}_',
     'dl.caption.plain': '📥 Downloaded with {bot}',
     'dl.noaudio': '⚠️ That video has no audio to extract.',
+
+    'ratelimit': '⏳ You\'re going too fast. Wait a moment before asking for something else (per-minute limit).',
+    'akx.denied': '🚫 This bot is private: your number is not on the allowed list.',
 
     'sticker.noaudio': '🔇 That video has no audio, so I sent it without sound.',
     'sticker.big': '⚠️ The video is too big (max 50 MB).',

@@ -16,6 +16,11 @@ module.exports = {
   async run(ctx) {
     const sub = ctx.args.toLowerCase();
     if (sub === 'on') {
+      // Si el dueño definió AKX_ALLOWED, solo esos números pueden activarlo
+      const allowed = ctx.config.ALLOWED_NUMBERS;
+      if (allowed.length && !ctx.senders.some((j) => allowed.includes(String(j).split('@')[0].split(':')[0]))) {
+        return ctx.reply(ctx.t('akx.denied'));
+      }
       ctx.chats.enable(ctx.jid);
       return ctx.reply(ctx.t('akx.on'));
     }

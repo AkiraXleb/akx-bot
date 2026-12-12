@@ -37,6 +37,7 @@ function memoryChats() {
 }
 
 async function setup(extra = {}) {
+  require('../core/ratelimit').reset();
   const real = await loadBaileys();
   const baileys = { ...real, downloadMediaMessage: async () => fs.readFileSync(VIDEO) };
   const sent = [];
@@ -350,4 +351,119 @@ test('un comando sin link muestra su ayuda', async () => {
   await t.say('.akx on');
   await t.say('.ig');
   assert.match(t.texts().at(-1), /Instagram/);
+});
+
+// ---------- fotos, .img, .mp3, .qr, .ping, límites y lista de permitidos ----------
+
+test('.s con una foto manda un sticker normal con nombre y autor', { skip: !FF && 'no hay ffmpeg' }, async () => {
+  const PNG = path.join(tmp, 'p.png');
+  spawnSync(FF, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=size=300x200', '-frames:v', '1', PNG]);
+  const real = await loadBaileys();
+  const t = await setup();
+  // mismo flujo pero el "download" devuelve la foto
+  const baileys = { ...real, downloadMediaMessage: async () => fs.readFileSync(PNG) };
+  const sent = [];
+  const sock = { user: { id: '9:1@s.whatsapp.net' }, sendMessage: async (j, c) => { sent.push(c); } };
+  const store = memoryChats(); store.enable(PRIVATE);
+  const handle = createHandler({ baileys, chatStore: store });
+  await handle(sock, { key: { remoteJid: PRIVATE, id: 'X1' }, message: { imageMessage: { caption: '.s fit Mi foto', fileLength: 100 } } });
+  const st = sent.find((c) => c.sticker);
+  assert.ok(st, 'debe mandar un sticker');
+  assert.ok(st.sticker.length <= 100 * 1024, 'estático: máx 100 KB');
+  assert.match(st.sticker.toString('latin1'), /Mi foto/);
+  assert.match(st.sticker.toString('latin1'), /AKX & CLD/);
+  void t;
+});
+
+test('.img convierte un sticker normal en PNG; avisa si no respondes a uno', { skip: !FF && 'no hay ffmpeg' }, async () => {
+  const WEBP = path.join(tmp, 's.webp');
+  spawnSync(FF, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=size=512x512', '-frames:v', '1', WEBP]);
+  const real = await loadBaileys();
+  const baileys = { ...real, downloadMediaMessage: async () => fs.readFileSync(WEBP) };
+  const sent = [];
+  const sock = { user: { id: '9:1@s.whatsapp.net' }, sendMessage: async (j, c) => { sent.push(c); } };
+  const store = memoryChats(); store.enable(PRIVATE);
+  const handle = createHandler({ baileys, chatStore: store });
+  const reply = (node) => ({ key: { remoteJid: PRIVATE, id: 'X' + Math.random() }, message: { extendedTextMessage: { text: '.img', contextInfo: { stanzaId: 'Q', quotedMessage: node } } } });
+  await handle(sock, { key: { remoteJid: PRIVATE, id: 'Y' }, message: { conversation: '.img' } });
+  assert.match(sent.at(-1).text, /Responde a un \*sticker\*/);
+  await handle(sock, reply({ stickerMessage: { isAnimated: true } }));
+  assert.match(sent.at(-1).text, /animado/);
+  await handle(sock, reply({ stickerMessage: { isAnimated: false } }));
+  const img = sent.find((c) => c.image);
+  assert.ok(img && img.image.slice(1, 4).toString() === 'PNG', 'debe mandar un PNG');
+});
+
+test('.mp3 saca el audio de un video y del audio dentro de un sticker con sonido', { skip: !FF && 'no hay ffmpeg' }, async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.mp3', { video: true });
+  const a = t.sent.find((s) => s.content.audio);
+  assert.ok(a && a.content.mimetype === 'audio/mpeg');
+  assert.equal(a.content.audio.slice(0, 3).toString() === 'ID3' || a.content.audio[0] === 0xff, true, 'debe ser un MP3');
+  await t.say('.mp3');
+  assert.match(t.texts().at(-1), /Responde a un \*video\*/);
+});
+
+test('.qr genera un PNG', async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.qr https://github.com');
+  const img = t.sent.find((s) => s.content.image);
+  assert.ok(img && img.content.image.slice(1, 4).toString() === 'PNG');
+  await t.say('.qr');
+  assert.match(t.texts().at(-1), /Escribe el texto/);
+});
+
+test('.ping responde con versión y estado, en el idioma del chat', async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.ping');
+  assert.match(t.texts().at(-1), /Pong[\s\S]*Versión/);
+  await t.say('.lang en');
+  await t.say('.status');
+  assert.match(t.texts().at(-1), /Pong[\s\S]*Version/);
+});
+
+test('límite por minuto en comandos pesados (y .ping no cuenta)', async () => {
+  const config = require('../config');
+  const old = config.RATE_LIMIT_PER_MIN;
+  config.RATE_LIMIT_PER_MIN = 3;
+  try {
+    const t = await setup();
+    await t.say('.akx on');
+    for (let i = 0; i < 3; i++) await t.say('.s');       // sin video: pide el video, pero cuenta
+    assert.doesNotMatch(t.texts().at(-1), /muy rápido/);
+    await t.say('.s');
+    assert.match(t.texts().at(-1), /muy rápido/);
+    await t.say('.ping');
+    assert.match(t.texts().at(-1), /Pong/);
+  } finally { config.RATE_LIMIT_PER_MIN = old; }
+});
+
+test('AKX_ALLOWED: solo los números de la lista pueden activar el bot', async () => {
+  const config = require('../config');
+  const old = config.ALLOWED_NUMBERS;
+  config.ALLOWED_NUMBERS = ['56955555555'];
+  try {
+    const t = await setup();
+    await t.say('.akx on');
+    assert.match(t.texts().at(-1), /privado/);
+    assert.ok(!t.store.isActive(PRIVATE));
+    config.ALLOWED_NUMBERS = ['56900000000'];
+    await t.say('.akx on');
+    assert.ok(t.store.isActive(PRIVATE));
+  } finally { config.ALLOWED_NUMBERS = old; }
+});
+
+test('el repo no contiene datos personales (números, correos)', () => {
+  const files = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: path.join(__dirname, '..'), encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+  for (const f of files) {
+    if (/package-lock|\.png$/.test(f)) continue;
+    const body = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    assert.doesNotMatch(body, /[\w.+-]+@(gmail|hotmail|outlook|yahoo|icloud)\./i, `correo en ${f}`);
+    for (const n of body.match(/\b\d{10,13}\b/g) || []) {
+      assert.ok(/^(569?12345678|56900000000|56911111111|56955555555|5491122334455|1234567890)$/.test(n), `número real en ${f}: ${n}`);
+    }
+  }
 });

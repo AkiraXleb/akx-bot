@@ -26,6 +26,7 @@ function isPrivateChat(jid) {
 module.exports = {
   isPrivateChat,
   isActive: (jid) => active.has(jid),
+  count: () => active.size,
   enable: (jid) => { active.add(jid); save(); },
   disable: (jid) => { active.delete(jid); save(); },
   getLang: (jid) => langs[jid] || null,
