@@ -12,7 +12,15 @@ const qrcode = require('qrcode-terminal');
 const readline = require('readline');
 const { convert } = require('./converter');
 const { addStickerMetadata } = require('./exif');
-const { downloadTikTok, extractUrl } = require('./tiktok');
+const { downloadTikTok, extractUrl, findYtDlp } = require('./tiktok');
+const updater = require('./updater');
+
+// Trabajos en curso (para no reiniciar el bot a mitad de un sticker)
+let activeJobs = 0;
+async function tracked(fn) {
+  activeJobs++;
+  try { return await fn(); } finally { activeJobs--; }
+}
 const fs = require('fs');
 const path = require('path');
 
@@ -198,6 +206,9 @@ async function start() {
 
 // Convierte un video (buffer) en sticker y lo envía según las opciones
 async function makeSticker(sock, jid, msg, buffer, opts) {
+  return tracked(() => makeStickerInner(sock, jid, msg, buffer, opts));
+}
+async function makeStickerInner(sock, jid, msg, buffer, opts) {
   const result = await convert(buffer, opts);
   const { ogg, mp4, seconds } = result;
   const webp = addStickerMetadata(result.webp, { name: opts.name || DEFAULT_NAME, publisher: STICKER_AUTHOR });
@@ -234,7 +245,7 @@ async function handleTikTok(sock, jid, msg, m, text) {
 
   await sock.sendMessage(jid, { react: { text: '⏳', key: msg.key } });
   try {
-    const buffer = await downloadTikTok(url);
+    const buffer = await tracked(() => downloadTikTok(url));
     // Lo que va después del link: "s [opciones] [nombre]"
     const rest = text.slice(text.indexOf(url) + url.length).trim();
     const [first, ...others] = rest.split(/\s+/).filter(Boolean);
@@ -331,4 +342,33 @@ async function sendSoundSticker(sock, jid, webp, ogg, seconds, quoted) {
   await sock.relayMessage(jid, m.message, { messageId: m.key.id });
 }
 
-start();
+// Si el bot se actualizó: reinicia (solo si lo lanzó launcher.js) cuando no haya trabajos en curso
+async function applyRestart() {
+  if (!process.env.AKX_LAUNCHER) {
+    console.log('ℹ️  Hay una versión nueva del bot. Reinicia (Ctrl+C y volver a iniciar) para usarla.');
+    return;
+  }
+  while (activeJobs > 0) await new Promise((r) => setTimeout(r, 3000));
+  process.exit(42);
+}
+
+async function main() {
+  if (updater.enabled()) {
+    console.log('🔎 Buscando actualizaciones...');
+    try {
+      const r = await updater.checkAll(findYtDlp);
+      if (r.restart) return applyRestart();
+    } catch (e) {
+      console.log('ℹ️  No pude buscar actualizaciones:', e.message);
+    }
+    setInterval(async () => {
+      try {
+        const r = await updater.checkAll(findYtDlp);
+        if (r.restart) applyRestart();
+      } catch {}
+    }, updater.CHECK_EVERY_MS).unref();
+  }
+  start();
+}
+
+main();

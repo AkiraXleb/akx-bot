@@ -116,6 +116,22 @@ Usa [yt-dlp](https://github.com/yt-dlp/yt-dlp) y se hace pasar por Chrome (`--im
 3. Si TikTok sigue bloqueando tu conexión, exporta tus cookies de TikTok a un archivo `cookies.txt` (con una extensión como *Get cookies.txt LOCALLY*) y ponlo en la carpeta del bot. Se usa solo si existe y **nunca se sube a git** (está en `.gitignore`). No lo compartas: da acceso a tu sesión.
 4. Reinicia el bot.
 
+## 🔄 Actualizaciones automáticas
+
+Al iniciar, y luego cada 12 horas, el bot revisa solo:
+- **yt-dlp**: se actualiza (lo que más se rompe cuando TikTok cambia algo).
+- **El código del bot**: si hay cambios nuevos en este repo, los baja y se reinicia solo (sin cortar un sticker que esté haciendo).
+
+Reglas de seguridad: solo avanza con *fast-forward* desde `origin/main` de **tu copia clonada**, no toca nada si tienes cambios locales en los archivos del bot, y tu sesión (`auth/`) y chats activados (`data/`) nunca se tocan. Para que funcione tienes que haberlo instalado con `git clone` (no con el zip) y arrancarlo con `npm start` o `bash iniciar.sh`.
+
+Se apaga con la variable `AUTO_UPDATE=off`:
+
+```bash
+AUTO_UPDATE=off npm start
+```
+
+> Quien activa esto confía en el repositorio del que clonó: lo que se publique ahí se ejecutará en su equipo. Si prefieres revisar cada cambio, apágalo y actualiza a mano con `git pull`.
+
 ## ⚙️ Personalizar
 
 Al inicio de `index.js`:
@@ -140,7 +156,7 @@ BOT_NUMBER=56912345678 bash iniciar.sh
 | `Sesión cerrada` | Borra la carpeta `auth` (`rm -rf auth`) y vuelve a vincular |
 | `No encontré ffmpeg` | En Termux: `pkg install ffmpeg` |
 | `.tt` dice que falta yt-dlp | `pip install -U yt-dlp` |
-| `.tt` deja de funcionar | Actualiza yt-dlp y mira la sección TikTok |
+| `.tt` deja de funcionar | Reinicia el bot (actualiza yt-dlp solo) y mira la sección TikTok |
 | El bot no responde | ¿Escribiste `.akx on` en ese chat? ¿Es un chat privado? |
 
 ## 📄 Licencia

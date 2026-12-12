@@ -121,4 +121,4 @@ async function downloadTikTok(url) {
   }
 }
 
-module.exports = { downloadTikTok, extractUrl, isTikTokUrl };
+module.exports = { downloadTikTok, extractUrl, isTikTokUrl, findYtDlp };

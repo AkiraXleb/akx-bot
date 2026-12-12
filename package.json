@@ -4,7 +4,7 @@
   "description": "Bot de WhatsApp que convierte videos en stickers con sonido. Funciona en Android (Termux) y PC.",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node launcher.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^7.2.0",
