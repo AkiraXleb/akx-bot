@@ -24,6 +24,30 @@ function extractUrl(text) {
 }
 
 let ytdlpCmd; // { cmd, pre } una vez encontrado
+
+// ¿Este yt-dlp puede hacerse pasar por Chrome? (hace falta curl_cffi)
+function canImpersonate(c) {
+  try {
+    const r = spawnSync(c.cmd, [...c.pre, '--list-impersonate-targets'], { encoding: 'utf8', timeout: 20000 });
+    return (r.stdout || '').split('\n').some((l) => /chrome/i.test(l) && !/unavailable/i.test(l));
+  } catch {
+    return false;
+  }
+}
+
+// Entre varias instalaciones (pasa con varios Pythons), elige la primera que funcione
+// y sepa impersonar Chrome; si ninguna sabe, la primera que funcione.
+function pickBest(candidates) {
+  const working = [];
+  for (const c of candidates) {
+    try {
+      const r = spawnSync(c.cmd, [...c.pre, '--version'], { stdio: 'ignore', timeout: 15000 });
+      if (r.status === 0) working.push(c);
+    } catch {}
+  }
+  return working.find(canImpersonate) || working[0] || null;
+}
+
 function findYtDlp() {
   if (ytdlpCmd) return ytdlpCmd;
   const candidates = [];
@@ -31,12 +55,9 @@ function findYtDlp() {
   candidates.push({ cmd: 'yt-dlp', pre: [] });
   candidates.push({ cmd: 'python3', pre: ['-m', 'yt_dlp'] });
   candidates.push({ cmd: 'python', pre: ['-m', 'yt_dlp'] });
-  for (const c of candidates) {
-    try {
-      const r = spawnSync(c.cmd, [...c.pre, '--version'], { stdio: 'ignore', timeout: 15000 });
-      if (r.status === 0) return (ytdlpCmd = c);
-    } catch {}
-  }
+  if (process.platform === 'win32') candidates.push({ cmd: 'py', pre: ['-m', 'yt_dlp'] });
+  const best = pickBest(candidates);
+  if (best) return (ytdlpCmd = best);
   const err = new Error('yt-dlp no instalado');
   err.friendly = '⚠️ Falta yt-dlp en el equipo donde corre el bot. En Termux: *pip install -U yt-dlp*';
   throw err;
@@ -121,4 +142,4 @@ async function downloadTikTok(url) {
   }
 }
 
-module.exports = { downloadTikTok, extractUrl, isTikTokUrl, findYtDlp };
+module.exports = { downloadTikTok, extractUrl, isTikTokUrl, findYtDlp, pickBest };
