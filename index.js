@@ -12,6 +12,7 @@ const qrcode = require('qrcode-terminal');
 const readline = require('readline');
 const { convert } = require('./converter');
 const { addStickerMetadata } = require('./exif');
+const { downloadTikTok, extractUrl } = require('./tiktok');
 const fs = require('fs');
 const path = require('path');
 
@@ -61,6 +62,11 @@ Manda un video (o responde a uno) con:
 • *.s Gato bailando* → le pone nombre al sticker
 • *.s hd 0-8 Gato bailando* → todo combinado
   _El nombre va al final, después de las opciones_
+
+*TikTok:*
+• *.tt <link>* → descarga el video
+• *.tt <link> s* → lo convierte en sticker con sonido
+  _(acepta las mismas opciones: .tt <link> s hd 0-8 Nombre)_
 
 Te devuelvo el sticker con sonido 🔊 (toca el sticker para escucharlo)\nAutor: ${STICKER_AUTHOR}`;
 
@@ -190,6 +196,61 @@ async function start() {
   });
 }
 
+// Convierte un video (buffer) en sticker y lo envía según las opciones
+async function makeSticker(sock, jid, msg, buffer, opts) {
+  const result = await convert(buffer, opts);
+  const { ogg, mp4, seconds } = result;
+  const webp = addStickerMetadata(result.webp, { name: opts.name || DEFAULT_NAME, publisher: STICKER_AUTHOR });
+
+  if (ogg && !opts.mute) {
+    await sendSoundSticker(sock, jid, webp, ogg, seconds, msg);
+  } else {
+    await sock.sendMessage(jid, { sticker: webp }, { quoted: msg });
+    if (!ogg && !opts.mute) {
+      await sock.sendMessage(jid, { text: '🔇 Ese video no tiene audio, te lo mandé sin sonido.' }, { quoted: msg });
+    }
+  }
+
+  if (mp4) {
+    await sock.sendMessage(
+      jid,
+      { document: mp4, mimetype: 'video/mp4', fileName: 'sticker_con_sonido.mp4' },
+      { quoted: msg }
+    );
+  }
+}
+
+// .tt <link> [s [opciones] [nombre]]  → descarga el video de TikTok (o lo convierte en sticker)
+async function handleTikTok(sock, jid, msg, m, text) {
+  // El link puede venir en el mensaje o en el mensaje citado
+  let url = extractUrl(text);
+  if (!url) {
+    const q = unwrap(m.extendedTextMessage?.contextInfo?.quotedMessage);
+    url = extractUrl(q?.conversation || q?.extendedTextMessage?.text || '');
+  }
+  if (!url) {
+    return sock.sendMessage(jid, { text: 'Manda un link de TikTok:\n• *.tt <link>* → te mando el video\n• *.tt <link> s* → lo convierto en sticker con sonido\n_También puedes responder a un mensaje que tenga el link._' }, { quoted: msg });
+  }
+
+  await sock.sendMessage(jid, { react: { text: '⏳', key: msg.key } });
+  try {
+    const buffer = await downloadTikTok(url);
+    // Lo que va después del link: "s [opciones] [nombre]"
+    const rest = text.slice(text.indexOf(url) + url.length).trim();
+    const [first, ...others] = rest.split(/\s+/).filter(Boolean);
+    if (first && ['s', 'sticker'].includes(first.toLowerCase())) {
+      await makeSticker(sock, jid, msg, buffer, parseArgs(`${PREFIX} ${others.join(' ')}`));
+    } else {
+      await sock.sendMessage(jid, { video: buffer, mimetype: 'video/mp4', caption: '🎵 Descargado con AKX StickerBot' }, { quoted: msg });
+    }
+    await sock.sendMessage(jid, { react: { text: '✅', key: msg.key } });
+  } catch (e) {
+    console.error('TikTok:', e.message);
+    await sock.sendMessage(jid, { react: { text: '❌', key: msg.key } });
+    await sock.sendMessage(jid, { text: e.friendly || '⚠️ No pude descargar ese video.' }, { quoted: msg });
+  }
+}
+
 async function handle(sock, msg) {
   if (!msg.message) return;
   const jid = msg.key.remoteJid;
@@ -212,6 +273,7 @@ async function handle(sock, msg) {
   }
 
   if (!activeChats.has(jid)) return; // apagado en este chat: ignora todo
+  if (lower === '.tt' || lower.startsWith('.tt ')) return handleTikTok(sock, jid, msg, m, text);
   if (lower !== PREFIX && !lower.startsWith(PREFIX + ' ')) return; // solo ".s" exacto, no ".salir" etc.
   if (lower === '.s help' || lower === '.s ayuda') {
     return sock.sendMessage(jid, { text: HELP }, { quoted: msg });
@@ -250,27 +312,7 @@ async function handle(sock, msg) {
     { logger, reuploadRequest: sock.updateMediaMessage }
   );
 
-  const opts = parseArgs(text);
-  const result = await convert(buffer, opts);
-  const { ogg, mp4, seconds } = result;
-  const webp = addStickerMetadata(result.webp, { name: opts.name || DEFAULT_NAME, publisher: STICKER_AUTHOR });
-
-  if (ogg && !opts.mute) {
-    await sendSoundSticker(sock, jid, webp, ogg, seconds, msg);
-  } else {
-    await sock.sendMessage(jid, { sticker: webp }, { quoted: msg });
-    if (!ogg && !opts.mute) {
-      await sock.sendMessage(jid, { text: '🔇 Ese video no tiene audio, te lo mandé sin sonido.' }, { quoted: msg });
-    }
-  }
-
-  if (mp4) {
-    await sock.sendMessage(
-      jid,
-      { document: mp4, mimetype: 'video/mp4', fileName: 'sticker_con_sonido.mp4' },
-      { quoted: msg }
-    );
-  }
+  await makeSticker(sock, jid, msg, buffer, parseArgs(text));
 
   await sock.sendMessage(jid, { react: { text: '✅', key: msg.key } });
 }

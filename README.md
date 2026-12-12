@@ -10,6 +10,7 @@ Hecho por **AkiraXleb** con **Claude**.
 
 - 🔊 Stickers animados con el audio del video incluido (los nuevos *sound stickers* de WhatsApp)
 - 🏷️ Nombre personalizado para cada sticker
+- 🎵 Descarga videos de TikTok, o los convierte directo en sticker
 - 📱 Corre en Android sin PC (Termux)
 - 🔒 Solo funciona en chats privados y solo donde lo actives con `.akx on`
 - 🚫 **Nunca** responde en grupos, comunidades, canales, estados ni listas de difusión
@@ -40,7 +41,7 @@ bash iniciar.sh
 
 ## 💻 Instalación en PC (Windows / Linux / Mac)
 
-Necesitas [Node.js](https://nodejs.org) 20 o superior y [Git](https://git-scm.com).
+Necesitas [Node.js](https://nodejs.org) 20 o superior y [Git](https://git-scm.com). Para la descarga de TikTok, además [yt-dlp](https://github.com/yt-dlp/yt-dlp) (`pip install -U yt-dlp`); sin él, todo lo demás funciona igual.
 
 ```bash
 git clone https://github.com/AkiraXleb/akx-stickerbot.git
@@ -97,6 +98,18 @@ Quien recibe el sticker lo toca para escuchar el sonido. Necesita una versión d
 
 **Tip:** mientras más corto el clip, más FPS. WhatsApp limita el peso de los stickers animados a ~500 KB.
 
+## 🎵 TikTok
+
+| Comando | Qué hace |
+|---|---|
+| `.tt <link>` | Descarga el video y te lo manda |
+| `.tt <link> s` | Lo convierte en sticker con sonido |
+| `.tt <link> s hd 0-8 Gato bailando` | Con las mismas opciones que `.s` |
+
+También puedes **responder a un mensaje que tenga el link** escribiendo solo `.tt` o `.tt s`.
+Solo acepta links de `tiktok.com`. Respeta los derechos de autor: descarga solo lo que puedas usar.
+Usa [yt-dlp](https://github.com/yt-dlp/yt-dlp), así que si TikTok cambia algo y deja de funcionar, actualízalo con `pip install -U yt-dlp`.
+
 ## ⚙️ Personalizar
 
 Al inicio de `index.js`:
@@ -120,6 +133,8 @@ BOT_NUMBER=56912345678 bash iniciar.sh
 | `WhatsApp rechazó el código` | Revisa el número (con código de país, sin `+`) y espera 5–10 min antes de reintentar |
 | `Sesión cerrada` | Borra la carpeta `auth` (`rm -rf auth`) y vuelve a vincular |
 | `No encontré ffmpeg` | En Termux: `pkg install ffmpeg` |
+| `.tt` dice que falta yt-dlp | `pip install -U yt-dlp` |
+| `.tt` deja de funcionar | TikTok cambió algo: `pip install -U yt-dlp` |
 | El bot no responde | ¿Escribiste `.akx on` en ese chat? ¿Es un chat privado? |
 
 ## 📄 Licencia
