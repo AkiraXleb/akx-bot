@@ -1,0 +1,159 @@
+// Conexión con WhatsApp y enrutador de mensajes → comandos
+const path = require('path');
+const readline = require('readline');
+const pino = require('pino');
+const qrcode = require('qrcode-terminal');
+
+const config = require('../config');
+const chats = require('./chats');
+const jobs = require('./jobs');
+const { unwrap, getText } = require('./messages');
+const { loadCommands, buildHelp } = require('./commands');
+
+const logger = pino({ level: 'silent' });
+
+// Baileys 7 es ESM, se carga con import()
+let B;
+async function loadBaileys() {
+  if (!B) {
+    const mod = await import('@whiskeysockets/baileys');
+    B = { ...mod, makeWASocket: mod.default?.default || mod.default || mod.makeWASocket };
+  }
+  return B;
+}
+
+/**
+ * Devuelve la función que atiende cada mensaje. Está separada de la conexión para poder probarla.
+ */
+function createHandler({ baileys, commands = loadCommands(), chatStore = chats, log = logger }) {
+  const helpText = () => buildHelp(commands.list, config);
+
+  return async function handle(sock, msg) {
+    if (!msg.message) return;
+    const jid = msg.key.remoteJid;
+    if (!chatStore.isPrivateChat(jid)) return; // NUNCA en grupos ni similares
+
+    const m = unwrap(msg.message);
+    const text = getText(m);
+    if (!text.startsWith('.')) return;
+
+    // ".nombre argumentos"  (el nombre va hasta el primer espacio: ".salir" no activa ".s")
+    const match = text.match(/^\.(\S+)(?:\s+([\s\S]*))?$/);
+    if (!match) return;
+    const cmd = commands.map.get(match[1].toLowerCase());
+    if (!cmd) return;
+    if (!cmd.always && !chatStore.isActive(jid)) return; // apagado en este chat: ignora todo
+    const args = (match[2] || '').trim();
+
+    const send = (content) => sock.sendMessage(jid, content, { quoted: msg });
+    const ctx = {
+      sock, jid, msg, m, text, args, config, baileys, logger: log,
+      chats: chatStore,
+      commands: commands.list,
+      helpText,
+      send,
+      reply: (t) => send({ text: t }),
+      react: (emoji) => sock.sendMessage(jid, { react: { text: emoji, key: msg.key } }),
+      download: (target) =>
+        baileys.downloadMediaMessage(target, 'buffer', {}, { logger: log, reuploadRequest: sock.updateMediaMessage }),
+      tracked: jobs.tracked,
+    };
+
+    // Ayuda de cada comando: ".s ayuda"
+    if (cmd.help && /^(ayuda|help)$/i.test(args)) return ctx.reply(cmd.help);
+
+    try {
+      await cmd.run(ctx);
+    } catch (e) {
+      console.error(`Error en .${cmd.name}:`, e.message);
+      await ctx.reply(e.friendly || `⚠️ Algo salió mal con *.${cmd.name}*. Intenta de nuevo o con otro archivo.`).catch(() => {});
+    }
+  };
+}
+
+function ask(q) {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  return new Promise((res) => rl.question(q, (a) => { rl.close(); res(a.trim()); }));
+}
+
+let pairingRequested = false;
+let useQr = false;
+let savedNumber = '';
+let handler;
+
+async function startBot() {
+  const baileys = await loadBaileys();
+  handler = handler || createHandler({ baileys });
+  const { state, saveCreds } = await baileys.useMultiFileAuthState(path.join(__dirname, '..', 'auth'));
+
+  // Se pregunta ANTES de conectar, para no perder el primer aviso de WhatsApp
+  let pairNumber = null;
+  if (!state.creds.registered && !pairingRequested && !useQr) {
+    pairNumber = savedNumber || (process.env.BOT_NUMBER || await ask(
+      '\n📱 Número del WhatsApp del bot con código de país (ej: 56912345678)\n   (deja vacío para usar QR): '
+    )).replace(/\D/g, '');
+    if (!pairNumber) useQr = true;
+    savedNumber = pairNumber;
+    if (pairNumber) console.log('⏳ Conectando con WhatsApp para pedir el código...');
+  }
+  const { version } = await baileys.fetchLatestBaileysVersion();
+
+  const sock = baileys.makeWASocket({
+    version,
+    auth: state,
+    logger,
+    browser: baileys.Browsers.ubuntu('Chrome'), // el código de vinculación exige un navegador reconocido
+    syncFullHistory: false,
+  });
+
+  sock.ev.on('creds.update', saveCreds);
+
+  // Se pide el código cuando el socket ya está listo (cuando llegaría el QR)
+  async function requestCode() {
+    pairingRequested = true;
+    try {
+      const code = await sock.requestPairingCode(pairNumber);
+      console.log(`\n🔑 Tu código: ${code.match(/.{1,4}/g).join('-')}`);
+      console.log('En WhatsApp: Dispositivos vinculados > Vincular dispositivo > "Vincular con número de teléfono" y escribe el código.\n');
+    } catch (e) {
+      console.log(`\n⚠️ WhatsApp rechazó el código (${e.message}). Revisa el número o espera unos minutos.`);
+      console.log('   Mientras, puedes vincular con este QR desde otra pantalla:');
+      useQr = true;
+      pairingRequested = false;
+    }
+  }
+
+  sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+    if (qr && pairNumber && !pairingRequested && !useQr) {
+      requestCode();
+      return;
+    }
+    if (qr && !pairingRequested) {
+      console.log('\nEscanea este QR en WhatsApp > Dispositivos vinculados > Vincular dispositivo:\n');
+      qrcode.generate(qr, { small: true });
+    }
+    if (connection === 'open') console.log('✅ Bot conectado. En un chat privado escribe ".akx on" para activarlo.');
+    if (connection === 'close') {
+      const code = lastDisconnect?.error?.output?.statusCode;
+      if (code === baileys.DisconnectReason.loggedOut) {
+        console.log('❌ Sesión cerrada. Borra la carpeta "auth" y vuelve a vincular.');
+      } else {
+        console.log('🔄 Reconectando...');
+        startBot();
+      }
+    }
+  });
+
+  sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    if (type !== 'notify') return;
+    for (const msg of messages) {
+      try {
+        await handler(sock, msg);
+      } catch (e) {
+        console.error('Error:', e.message);
+      }
+    }
+  });
+}
+
+module.exports = { startBot, createHandler, loadBaileys };

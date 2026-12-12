@@ -4,7 +4,7 @@ const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = __dirname;
+const ROOT = path.join(__dirname, '..');
 const BRANCH = 'main';
 const CHECK_EVERY_MS = 12 * 60 * 60 * 1000; // cada 12 horas
 

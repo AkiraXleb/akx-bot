@@ -1,0 +1,21 @@
+// PLANTILLA para crear un comando nuevo.
+// 1) Copia este archivo como commands/micomando.js (sin el ".txt")
+// 2) Cambia el nombre y escribe lo que hace en run()
+// 3) Reinicia el bot. Se carga solo y aparece en ".akx ayuda".
+//
+// Qué tienes en "ctx":
+//   ctx.args        → lo que escribieron después del comando (".hola mundo" → "mundo")
+//   ctx.text        → el mensaje completo
+//   ctx.reply(txt)  → responde con texto            ctx.react('✅') → reacciona al mensaje
+//   ctx.send({...}) → manda cualquier mensaje de Baileys (video, sticker, documento...)
+//   ctx.download(m) → descarga el medio de un mensaje (devuelve un Buffer)
+//   ctx.tracked(fn) → envuelve trabajos largos para que el bot no se reinicie a la mitad
+//   ctx.config      → ajustes de config.js          ctx.jid / ctx.msg / ctx.m → el chat y el mensaje
+module.exports = {
+  name: 'hola',
+  summary: '*.hola* → saluda 👋',
+  help: '*.hola* — Te saludo. Prueba: *.hola Ana*',
+  async run(ctx) {
+    await ctx.reply(ctx.args ? `¡Hola, ${ctx.args}! 👋` : '¡Hola! 👋');
+  },
+};

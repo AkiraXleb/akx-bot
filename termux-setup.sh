@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Instalador de AKX StickerBot para Android (Termux)
+# Instalador de AKX Bot para Android (Termux)
 set -e
 echo "📦 Instalando Node.js y ffmpeg..."
 pkg update -y

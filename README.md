@@ -1,13 +1,14 @@
 <p align="center">
-  <img src="assets/logo.png" alt="AKX StickerBot" width="200">
+  <img src="assets/logo.png" alt="AKX Bot" width="200">
 </p>
 
-<h1 align="center">AKX StickerBot 🎬➡️🔊</h1>
+<h1 align="center">AKX Bot 🤖</h1>
 
-Bot de WhatsApp que convierte videos en **stickers con sonido**. Lo montas en tu casa, en tu propio celular Android (con Termux) o en un PC.
+Bot de WhatsApp **modular**: stickers con sonido, descargas de TikTok y lo que tú le agregues. Lo montas en tu casa, en tu propio celular Android (con Termux) o en un PC.
 
 Hecho por **AkiraXleb** con **Claude**.
 
+- 🧩 **Modular:** cada función es un archivo en `commands/`; agregar una nueva es crear un archivo
 - 🔊 Stickers animados con el audio del video incluido (los nuevos *sound stickers* de WhatsApp)
 - 🏷️ Nombre personalizado para cada sticker
 - 🎵 Descarga videos de TikTok, o los convierte directo en sticker
@@ -78,7 +79,11 @@ El bot está **apagado en todos los chats** hasta que lo actives. En un chat pri
 
 Los chats activados se recuerdan aunque reinicies el bot.
 
-## 🎬 Comandos de stickers
+## 🧰 Comandos
+
+Escribe **`.akx ayuda`** en el chat para ver la lista completa, y **`.<comando> ayuda`** (por ejemplo `.s ayuda`) para los detalles de cada uno.
+
+### 🎬 Stickers (`.s`)
 
 Manda un video (o responde a uno) con:
 
@@ -98,7 +103,7 @@ Quien recibe el sticker lo toca para escuchar el sonido. Necesita una versión d
 
 **Tip:** mientras más corto el clip, más FPS. WhatsApp limita el peso de los stickers animados a ~500 KB.
 
-## 🎵 TikTok
+### 🎵 TikTok (`.tt`)
 
 | Comando | Qué hace |
 |---|---|
@@ -133,14 +138,46 @@ AUTO_UPDATE=off npm start
 
 > Quien activa esto confía en el repositorio del que clonó: lo que se publique ahí se ejecutará en su equipo. Si prefieres revisar cada cambio, apágalo y actualiza a mano con `git pull`.
 
-## ⚙️ Personalizar
+## 🧩 Crear tu propio comando
 
-Al inicio de `index.js`:
+Cada archivo de `commands/` es un comando y se carga solo al iniciar. Para hacer uno nuevo:
+
+1. Copia `commands/_plantilla.js.txt` como `commands/micomando.js`.
+2. Cambia el `name` y escribe lo que hace en `run(ctx)`.
+3. Reinicia el bot. Ya funciona como `.micomando` y aparece en `.akx ayuda`.
 
 ```js
-const STICKER_AUTHOR = 'AKX & CLD';  // autor que aparece en los stickers
-const DEFAULT_NAME = 'AKX StickerBot';      // nombre si no escribes uno
-const PREFIX = '.s';                        // comando para crear stickers
+module.exports = {
+  name: 'hola',
+  summary: '*.hola* → saluda 👋',
+  async run(ctx) {
+    await ctx.reply(ctx.args ? `¡Hola, ${ctx.args}! 👋` : '¡Hola! 👋');
+  },
+};
+```
+
+La plantilla explica todo lo que trae `ctx` (responder, reaccionar, descargar medios, mandar videos o stickers…). Los comandos nuevos heredan solos las reglas de seguridad: solo en chats privados y solo donde esté activado.
+
+### Estructura
+
+```
+index.js          arranque (actualizaciones + conexión)
+launcher.js       lanzador que reinicia el bot al actualizarse
+config.js         nombre del bot, autor de stickers, límites
+commands/         un archivo por comando (.akx, .s, .tt, ...)
+core/             conexión, enrutador, chats activados, actualizador
+lib/              herramientas: conversión de video, EXIF, TikTok, stickers
+tests/            pruebas con un WhatsApp simulado  →  npm test
+```
+
+## ⚙️ Personalizar
+
+Todo en `config.js`:
+
+```js
+BOT_NAME: 'AKX Bot',
+STICKER_AUTHOR: 'AKX & CLD',       // autor que aparece en los stickers
+DEFAULT_STICKER_NAME: 'AKX Bot',   // nombre si no escribes uno
 ```
 
 También puedes pasar el número por variable de entorno para no escribirlo cada vez:
