@@ -113,6 +113,7 @@ Usa [yt-dlp](https://github.com/yt-dlp/yt-dlp) y se hace pasar por Chrome (`--im
 **Si da el error `Unexpected response from webpage request` o "TikTok bloqueó la descarga":**
 1. Actualiza yt-dlp: `yt-dlp -U` (o `winget upgrade yt-dlp`, o `pip install -U yt-dlp`). Si sigue, prueba la versión de pruebas: `yt-dlp --update-to nightly`.
 2. En PC usa el **ejecutable oficial** de yt-dlp (ya trae lo necesario para hacerse pasar por Chrome). Con pip: `pip install -U "yt-dlp[default,curl-cffi]"`.
+   Para comprobarlo: `yt-dlp --list-impersonate-targets`; la fila de **Chrome** no debe decir `(unavailable)`.
 3. Si TikTok sigue bloqueando tu conexión, exporta tus cookies de TikTok a un archivo `cookies.txt` (con una extensión como *Get cookies.txt LOCALLY*) y ponlo en la carpeta del bot. Se usa solo si existe y **nunca se sube a git** (está en `.gitignore`). No lo compartas: da acceso a tu sesión.
 4. Reinicia el bot.
 
