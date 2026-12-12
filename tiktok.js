@@ -42,6 +42,23 @@ function findYtDlp() {
   throw err;
 }
 
+function run(cmd, args) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = '';
+    p.stderr.on('data', (d) => (err += d));
+    const timer = setTimeout(() => {
+      p.kill('SIGKILL');
+      reject(Object.assign(new Error('timeout'), { friendly: '⚠️ TikTok tardó demasiado en responder. Intenta de nuevo.' }));
+    }, TIMEOUT_MS);
+    p.on('error', (e) => { clearTimeout(timer); reject(e); });
+    p.on('close', (code) => {
+      clearTimeout(timer);
+      code === 0 ? resolve(err) : reject(Object.assign(new Error(err.trim().split('\n').pop() || `yt-dlp código ${code}`), { stderr: err }));
+    });
+  });
+}
+
 /**
  * Descarga el video del link y devuelve un Buffer (mp4).
  */
@@ -54,22 +71,37 @@ async function downloadTikTok(url) {
   const { cmd, pre } = findYtDlp();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'akxtt-'));
   try {
-    const args = [
+    const base = [
       ...pre,
       '--no-playlist', '--no-warnings', '--no-progress',
       '--max-filesize', String(MAX_BYTES),
       '-f', 'best[vcodec^=avc1]/best[ext=mp4]/best',
       '-o', path.join(dir, 'video.%(ext)s'),
-      '--', url, // el "--" evita que el link se lea como opción
     ];
-    const stderr = await new Promise((resolve, reject) => {
-      const p = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] });
-      let err = '';
-      p.stderr.on('data', (d) => (err += d));
-      const timer = setTimeout(() => { p.kill('SIGKILL'); reject(Object.assign(new Error('timeout'), { friendly: '⚠️ TikTok tardó demasiado en responder. Intenta de nuevo.' })); }, TIMEOUT_MS);
-      p.on('error', (e) => { clearTimeout(timer); reject(e); });
-      p.on('close', (code) => { clearTimeout(timer); code === 0 ? resolve(err) : reject(Object.assign(new Error(err.trim().split('\n').pop() || `yt-dlp código ${code}`), { stderr: err })); });
-    });
+    // cookies.txt opcional (exportadas del navegador) para videos que TikTok bloquea
+    const cookies = path.join(__dirname, 'cookies.txt');
+    if (fs.existsSync(cookies)) base.push('--cookies', cookies);
+
+    // 1º se hace pasar por Chrome (TikTok bloquea peticiones que no parecen de un navegador);
+    // si esta instalación no puede, 2º intento normal.
+    const attempts = [['--impersonate', 'chrome'], []];
+    let stderr = '';
+    let lastErr;
+    for (const extra of attempts) {
+      try {
+        stderr = await run(cmd, [...base, ...extra, '--', url]); // el "--" evita que el link se lea como opción
+        lastErr = null;
+        break;
+      } catch (e) {
+        lastErr = e;
+        if (e.friendly) throw e; // timeout u otros: no reintentar
+        const msg = (e.stderr || '').toLowerCase();
+        const impersonationUnavailable = extra.length && (msg.includes('impersonate') || msg.includes('curl_cffi') || msg.includes('curl-cffi'));
+        if (!impersonationUnavailable && extra.length === 0) throw e;
+        // con impersonación disponible pero falló por otra cosa, igual probamos sin ella
+      }
+    }
+    if (lastErr) throw lastErr;
 
     const file = fs.readdirSync(dir).find((f) => f.startsWith('video.'));
     if (!file) throw Object.assign(new Error('sin archivo ' + stderr), { friendly: '⚠️ No encontré un video en ese link (¿es una publicación de fotos?).' });
@@ -79,6 +111,7 @@ async function downloadTikTok(url) {
       const s = (e.stderr || e.message || '').toLowerCase();
       if (s.includes('private') || s.includes('login')) e.friendly = '⚠️ Ese video es privado o necesita iniciar sesión.';
       else if (s.includes('larger than max-filesize') || s.includes('max-filesize')) e.friendly = '⚠️ El video es muy pesado (máx 50 MB).';
+      else if (s.includes('unexpected response from webpage') || s.includes('unable to extract webpage') || s.includes('403') || s.includes('captcha')) e.friendly = '⚠️ TikTok bloqueó la descarga. Actualiza yt-dlp (*yt-dlp -U* o *pip install -U yt-dlp*) y reinicia el bot. Si sigue, mira la sección TikTok del README.';
       else if (s.includes('unsupported url') || s.includes('no video') || s.includes('unable to extract')) e.friendly = '⚠️ No pude sacar el video de ese link. Revisa que sea una publicación pública de TikTok.';
       else e.friendly = '⚠️ No pude descargar ese video. Intenta de nuevo en un momento.';
     }

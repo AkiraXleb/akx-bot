@@ -108,7 +108,13 @@ Quien recibe el sticker lo toca para escuchar el sonido. Necesita una versión d
 
 También puedes **responder a un mensaje que tenga el link** escribiendo solo `.tt` o `.tt s`.
 Solo acepta links de `tiktok.com`. Respeta los derechos de autor: descarga solo lo que puedas usar.
-Usa [yt-dlp](https://github.com/yt-dlp/yt-dlp), así que si TikTok cambia algo y deja de funcionar, actualízalo con `pip install -U yt-dlp`.
+Usa [yt-dlp](https://github.com/yt-dlp/yt-dlp) y se hace pasar por Chrome (`--impersonate`), porque TikTok bloquea las descargas que no parecen de un navegador.
+
+**Si da el error `Unexpected response from webpage request` o "TikTok bloqueó la descarga":**
+1. Actualiza yt-dlp: `yt-dlp -U` (o `winget upgrade yt-dlp`, o `pip install -U yt-dlp`). Si sigue, prueba la versión de pruebas: `yt-dlp --update-to nightly`.
+2. En PC usa el **ejecutable oficial** de yt-dlp (ya trae lo necesario para hacerse pasar por Chrome). Con pip: `pip install -U "yt-dlp[default,curl-cffi]"`.
+3. Si TikTok sigue bloqueando tu conexión, exporta tus cookies de TikTok a un archivo `cookies.txt` (con una extensión como *Get cookies.txt LOCALLY*) y ponlo en la carpeta del bot. Se usa solo si existe y **nunca se sube a git** (está en `.gitignore`). No lo compartas: da acceso a tu sesión.
+4. Reinicia el bot.
 
 ## ⚙️ Personalizar
 
@@ -134,7 +140,7 @@ BOT_NUMBER=56912345678 bash iniciar.sh
 | `Sesión cerrada` | Borra la carpeta `auth` (`rm -rf auth`) y vuelve a vincular |
 | `No encontré ffmpeg` | En Termux: `pkg install ffmpeg` |
 | `.tt` dice que falta yt-dlp | `pip install -U yt-dlp` |
-| `.tt` deja de funcionar | TikTok cambió algo: `pip install -U yt-dlp` |
+| `.tt` deja de funcionar | Actualiza yt-dlp y mira la sección TikTok |
 | El bot no responde | ¿Escribiste `.akx on` en ese chat? ¿Es un chat privado? |
 
 ## 📄 Licencia
