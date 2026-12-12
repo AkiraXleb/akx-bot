@@ -70,6 +70,34 @@ async function updateBotCode() {
 }
 
 /**
+ * Averigua con qué Python se instaló el comando yt-dlp (para actualizar ESE y no otro,
+ * útil cuando hay varios Pythons instalados).
+ * - Windows: yt-dlp.exe vive en <Python>\\Scripts\\, el python.exe está un nivel arriba.
+ * - Linux/Mac/Termux: el script de pip trae el intérprete en su primera línea (#!).
+ */
+function pythonOf(cmd) {
+  try {
+    if (process.platform === 'win32') {
+      const r = spawnSync('where', [cmd], { encoding: 'utf8' });
+      const first = (r.stdout || '').split(/\r?\n/).find(Boolean);
+      if (!first) return null;
+      const dir = path.dirname(first);
+      if (path.basename(dir).toLowerCase() !== 'scripts') return null;
+      const py = path.join(path.dirname(dir), 'python.exe');
+      return fs.existsSync(py) ? py : null;
+    }
+    const r = spawnSync('which', [cmd], { encoding: 'utf8' });
+    const file = (r.stdout || '').trim().split('\n')[0];
+    if (!file) return null;
+    const head = fs.readFileSync(file, 'utf8').slice(0, 300).split('\n')[0];
+    const m = head.match(/^#!\s*(\S+python[\d.]*)/);
+    return m && fs.existsSync(m[1]) ? m[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Actualiza yt-dlp: primero con su propio "-U" (ejecutable oficial); si se instaló con pip, usa pip.
  */
 async function updateYtDlp(findYtDlp) {
@@ -83,7 +111,7 @@ async function updateYtDlp(findYtDlp) {
       return { updated: /updated yt-dlp|updating to/.test(out), reason: r.out.trim().split('\n').pop() };
     }
   }
-  const py = usesPython ? found.cmd : (process.platform === 'win32' ? 'python' : 'python3');
+  const py = usesPython ? found.cmd : (pythonOf(found.cmd) || (process.platform === 'win32' ? 'python' : 'python3'));
   // Con curl-cffi para poder hacerse pasar por Chrome (TikTok bloquea sin eso); si no se puede, solo yt-dlp
   let pip = await run(py, ['-m', 'pip', 'install', '-U', 'yt-dlp[default,curl-cffi]'], { timeoutMs: 300000 });
   if (pip.code !== 0) pip = await run(py, ['-m', 'pip', 'install', '-U', 'yt-dlp'], { timeoutMs: 300000 });
@@ -105,4 +133,4 @@ async function checkAll(findYtDlp) {
   return { restart: code.updated };
 }
 
-module.exports = { checkAll, updateBotCode, updateYtDlp, enabled, CHECK_EVERY_MS };
+module.exports = { pythonOf, checkAll, updateBotCode, updateYtDlp, enabled, CHECK_EVERY_MS };
