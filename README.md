@@ -27,8 +27,8 @@ Hecho por **AkiraXleb** con **Claude**.
 
 ```bash
 pkg update -y && pkg install -y git
-git clone https://github.com/AkiraXleb/akx-stickerbot.git
-cd akx-stickerbot
+git clone https://github.com/AkiraXleb/akx-bot.git
+cd akx-bot
 bash termux-setup.sh
 ```
 
@@ -45,8 +45,8 @@ bash iniciar.sh
 Necesitas [Node.js](https://nodejs.org) 20 o superior y [Git](https://git-scm.com). Para la descarga de TikTok, además [yt-dlp](https://github.com/yt-dlp/yt-dlp) (`pip install -U yt-dlp`); sin él, todo lo demás funciona igual.
 
 ```bash
-git clone https://github.com/AkiraXleb/akx-stickerbot.git
-cd akx-stickerbot
+git clone https://github.com/AkiraXleb/akx-bot.git
+cd akx-bot
 npm install
 npm start
 ```
