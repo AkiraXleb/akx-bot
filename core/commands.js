@@ -4,13 +4,17 @@
 //   module.exports = {
 //     name: 'hola',               // se usa como ".hola"
 //     aliases: ['hi'],            // opcional: otros nombres
-//     summary: '*.hola* → saluda',// una línea para la ayuda general
-//     help: 'texto largo',        // opcional: se muestra con ".hola ayuda"
+//     category: 'other',          // en qué grupo del menú aparece: bot | sticker | download | other
+//     i18n: {                     // los textos, en cada idioma (si falta uno se usa español)
+//       es: { summary: 'saluda', example: '.hola Ana', help: 'texto largo (".hola ayuda")' },
+//       en: { summary: 'says hi', example: '.hola Ana', help: 'long text (".hola help")' },
+//     },
 //     always: false,              // true = funciona aunque el bot esté apagado en el chat
 //     async run(ctx) { ... },
 //   };
 const fs = require('fs');
 const path = require('path');
+const { makeT, lookup } = require('./i18n');
 
 function loadCommands(dir = path.join(__dirname, '..', 'commands')) {
   const map = new Map();
@@ -33,9 +37,43 @@ function loadCommands(dir = path.join(__dirname, '..', 'commands')) {
   return { map, list };
 }
 
-function buildHelp(list, config) {
-  const lines = list.filter((c) => c.summary).map((c) => `• ${c.summary}`);
-  return `*${config.BOT_NAME}* 🤖\n_Solo funciona en chats privados donde lo activaste._\n\n${lines.join('\n')}\n\nEscribe *.<comando> ayuda* para ver los detalles (por ejemplo *.s ayuda*).`;
+const CATEGORIES = ['bot', 'sticker', 'download', 'other'];
+
+// Menú agrupado por categorías, en el idioma del chat
+function buildHelp(list, lang, config) {
+  const t = makeT(null, lang, { bot: config.BOT_NAME });
+  const blocks = [];
+  for (const cat of CATEGORIES) {
+    const cmds = list.filter((c) => (c.category || 'other') === cat && lookup(c, lang, 'summary'));
+    if (!cmds.length) continue;
+    const lines = cmds.map((c) => {
+      const ex = lookup(c, lang, 'example');
+      return `• *.${c.name}* — ${lookup(c, lang, 'summary')}` + (ex ? `\n   _${t('menu.example')} ${ex}_` : '');
+    });
+    blocks.push(`${t(`cat.${cat}`)}\n${lines.join('\n')}`);
+  }
+  return `${t('menu.title')}\n${t('menu.subtitle')}\n\n${blocks.join('\n\n')}\n\n${t('menu.footer')}`;
 }
 
-module.exports = { loadCommands, buildHelp };
+// Para sugerir "¿quisiste decir .yt?" cuando se equivocan de una letra
+function editDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+
+function suggest(typed, map) {
+  if (!/^[a-z0-9]{2,}$/i.test(typed)) return null;
+  const limit = typed.length >= 5 ? 2 : 1;
+  let best = null;
+  for (const [name, cmd] of map) {
+    const dist = editDistance(typed.toLowerCase(), name);
+    if (dist <= limit && (!best || dist < best.dist)) best = { dist, name: cmd.name };
+  }
+  return best && best.name;
+}
+
+module.exports = { loadCommands, buildHelp, suggest };

@@ -4,14 +4,16 @@
 
 <h1 align="center">AKX Bot 🤖</h1>
 
-Bot de WhatsApp **modular**: stickers con sonido, descargas de TikTok y lo que tú le agregues. Lo montas en tu casa, en tu propio celular Android (con Termux) o en un PC.
+Bot de WhatsApp **modular y bilingüe (español / English)**: stickers con sonido, descargas de TikTok, YouTube, Instagram y X, y lo que tú le agregues. Lo montas en tu casa, en tu propio celular Android (con Termux) o en un PC.
 
 Hecho por **AkiraXleb** con **Claude**.
 
 - 🧩 **Modular:** cada función es un archivo en `commands/`; agregar una nueva es crear un archivo
 - 🔊 Stickers animados con el audio del video incluido (los nuevos *sound stickers* de WhatsApp)
 - 🏷️ Nombre personalizado para cada sticker
-- 🎵 Descarga videos de TikTok, o los convierte directo en sticker
+- 📥 Descarga de **TikTok, YouTube, Instagram y X** (video o solo audio MP3), o lo convierte directo en sticker
+- 🌐 **Español e inglés**: cada chat elige su idioma con `.lang`
+- 🧭 Menú por categorías con ejemplos, y sugerencias si te equivocas al escribir un comando
 - 📱 Corre en Android sin PC (Termux)
 - 🔒 Solo funciona en chats privados y solo donde lo actives con `.akx on`
 - 🚫 **Nunca** responde en grupos, comunidades, canales, estados ni listas de difusión
@@ -42,7 +44,7 @@ bash iniciar.sh
 
 ## 💻 Instalación en PC (Windows / Linux / Mac)
 
-Necesitas [Node.js](https://nodejs.org) 20 o superior y [Git](https://git-scm.com). Para la descarga de TikTok, además [yt-dlp](https://github.com/yt-dlp/yt-dlp) (`pip install -U yt-dlp`); sin él, todo lo demás funciona igual.
+Necesitas [Node.js](https://nodejs.org) 20 o superior y [Git](https://git-scm.com). Para las descargas (TikTok, YouTube, Instagram, X), además [yt-dlp](https://github.com/yt-dlp/yt-dlp) (`pip install -U yt-dlp`); sin él, todo lo demás funciona igual.
 
 ```bash
 git clone https://github.com/AkiraXleb/akx-bot.git
@@ -81,7 +83,7 @@ Los chats activados se recuerdan aunque reinicies el bot.
 
 ## 🧰 Comandos
 
-Escribe **`.akx ayuda`** en el chat para ver la lista completa, y **`.<comando> ayuda`** (por ejemplo `.s ayuda`) para los detalles de cada uno.
+Escribe **`.menu`** en el chat para ver todo agrupado por categorías, y **`.<comando> ayuda`** (por ejemplo `.yt ayuda`) para los detalles de cada uno. Si te equivocas de una letra, el bot te sugiere el comando correcto.
 
 ### 🎬 Stickers (`.s`)
 
@@ -103,23 +105,39 @@ Quien recibe el sticker lo toca para escuchar el sonido. Necesita una versión d
 
 **Tip:** mientras más corto el clip, más FPS. WhatsApp limita el peso de los stickers animados a ~500 KB.
 
-### 🎵 TikTok (`.tt`)
+### 🌐 Idioma (`.lang`)
 
 | Comando | Qué hace |
 |---|---|
-| `.tt <link>` | Descarga el video y te lo manda |
-| `.tt <link> s` | Lo convierte en sticker con sonido |
-| `.tt <link> s hd 0-8 Gato bailando` | Con las mismas opciones que `.s` |
+| `.lang en` | El bot te habla en English |
+| `.lang es` | Vuelve a español |
 
-También puedes **responder a un mensaje que tenga el link** escribiendo solo `.tt` o `.tt s`.
-Solo acepta links de `tiktok.com`. Respeta los derechos de autor: descarga solo lo que puedas usar.
-Usa [yt-dlp](https://github.com/yt-dlp/yt-dlp) y se hace pasar por Chrome (`--impersonate`), porque TikTok bloquea las descargas que no parecen de un navegador.
+Cada chat tiene su propio idioma. El idioma inicial se cambia en `config.js` (`DEFAULT_LANG`) o con la variable `AKX_LANG=en`.
 
-**Si da el error `Unexpected response from webpage request` o "TikTok bloqueó la descarga":**
+### 📥 Descargas (`.tt` `.yt` `.ig` `.x` `.dl`)
+
+| Comando | Qué hace |
+|---|---|
+| `.yt <link>` | Descarga el video de YouTube (hasta 720p; si pesa mucho baja la calidad sola) |
+| `.yt mp3 <link>` | Solo el audio, en MP3 🎧 |
+| `.yt 360 <link>` | Calidad concreta (360, 480, 720, 1080) |
+| `.tt <link>` | TikTok |
+| `.ig <link>` | Reels y videos de Instagram |
+| `.x <link>` | Videos y GIFs de X (Twitter) |
+| `.dl <link>` | Detecta la red por el link |
+| `.yt <link> s hd 0-8 Gato bailando` | Lo convierte en **sticker con sonido** (mismas opciones que `.s`) |
+
+Los cinco comandos hacen lo mismo con cualquier link compatible (`.tt` con un link de YouTube también funciona); cambia la ayuda de cada uno. También puedes **responder a un mensaje que tenga el link** escribiendo solo `.yt` o `.yt mp3`.
+Límites (en `config.js`): 50 MB y 20 minutos. Respeta los derechos de autor: descarga solo lo que puedas usar.
+Usa [yt-dlp](https://github.com/yt-dlp/yt-dlp) y se hace pasar por Chrome (`--impersonate`) en TikTok, Instagram y X, porque bloquean lo que no parece un navegador. Para MP3 y para unir audio y video de YouTube necesita **ffmpeg** (en PC viene incluido; en Termux `pkg install ffmpeg`).
+
+**Instagram** y **YouTube** a veces piden iniciar sesión o verificar que no eres un robot (sobre todo desde una IP de servidor). Se arregla con el `cookies.txt` del paso 3 de abajo. Instagram solo funciona con publicaciones que tengan video.
+
+**Si una descarga da error de bloqueo (`Unexpected response from webpage request`, "bloqueó la descarga"…):**
 1. Actualiza yt-dlp: `yt-dlp -U` (o `winget upgrade yt-dlp`, o `pip install -U yt-dlp`). Si sigue, prueba la versión de pruebas: `yt-dlp --update-to nightly`.
 2. En PC usa el **ejecutable oficial** de yt-dlp (ya trae lo necesario para hacerse pasar por Chrome). Con pip: `pip install -U "yt-dlp[default,curl-cffi]"`.
    Para comprobarlo: `yt-dlp --list-impersonate-targets`; la fila de **Chrome** no debe decir `(unavailable)`.
-3. Si TikTok sigue bloqueando tu conexión, exporta tus cookies de TikTok a un archivo `cookies.txt` (con una extensión como *Get cookies.txt LOCALLY*) y ponlo en la carpeta del bot. Se usa solo si existe y **nunca se sube a git** (está en `.gitignore`). No lo compartas: da acceso a tu sesión.
+3. Si la red sigue bloqueando tu conexión, exporta tus cookies de esa red (TikTok, YouTube, Instagram…) a un archivo `cookies.txt` (con una extensión como *Get cookies.txt LOCALLY*) y ponlo en la carpeta del bot. Se usa solo si existe y **nunca se sube a git** (está en `.gitignore`). No lo compartas: da acceso a tu sesión.
 4. Reinicia el bot.
 
 ## 🔄 Actualizaciones automáticas
@@ -144,14 +162,18 @@ Cada archivo de `commands/` es un comando y se carga solo al iniciar. Para hacer
 
 1. Copia `commands/_plantilla.js.txt` como `commands/micomando.js`.
 2. Cambia el `name` y escribe lo que hace en `run(ctx)`.
-3. Reinicia el bot. Ya funciona como `.micomando` y aparece en `.akx ayuda`.
+3. Reinicia el bot. Ya funciona como `.micomando` y aparece en `.menu`.
 
 ```js
 module.exports = {
   name: 'hola',
-  summary: '*.hola* → saluda 👋',
+  category: 'other',          // grupo del menú: bot | sticker | download | other
+  i18n: {                     // textos en cada idioma (si falta uno se usa español)
+    es: { summary: 'Te saluda 👋', example: '.hola Ana', hi: '¡Hola, {name}! 👋' },
+    en: { summary: 'Says hi 👋',   example: '.hola Ana', hi: 'Hi, {name}! 👋' },
+  },
   async run(ctx) {
-    await ctx.reply(ctx.args ? `¡Hola, ${ctx.args}! 👋` : '¡Hola! 👋');
+    await ctx.reply(ctx.t('hi', { name: ctx.args || '...' }));  // ctx.t = texto en el idioma del chat
   },
 };
 ```
@@ -164,9 +186,9 @@ La plantilla explica todo lo que trae `ctx` (responder, reaccionar, descargar me
 index.js          arranque (actualizaciones + conexión)
 launcher.js       lanzador que reinicia el bot al actualizarse
 config.js         nombre del bot, autor de stickers, límites
-commands/         un archivo por comando (.akx, .s, .tt, ...)
-core/             conexión, enrutador, chats activados, actualizador
-lib/              herramientas: conversión de video, EXIF, TikTok, stickers
+commands/         un archivo por comando (.akx, .menu, .lang, .s, .yt, .tt, .ig, .x, ...)
+core/             conexión, enrutador, idiomas (i18n + locales), chats activados, actualizador
+lib/              herramientas: conversión de video, EXIF, descargador (yt-dlp), stickers
 tests/            pruebas con un WhatsApp simulado  →  npm test
 ```
 
@@ -178,6 +200,8 @@ Todo en `config.js`:
 BOT_NAME: 'AKX Bot',
 STICKER_AUTHOR: 'AKX & CLD',       // autor que aparece en los stickers
 DEFAULT_STICKER_NAME: 'AKX Bot',   // nombre si no escribes uno
+DEFAULT_LANG: 'es',                // idioma inicial: 'es' o 'en'
+MAX_DOWNLOAD_BYTES / MAX_DOWNLOAD_MINUTES  // límites de las descargas
 ```
 
 También puedes pasar el número por variable de entorno para no escribirlo cada vez:
@@ -193,8 +217,9 @@ BOT_NUMBER=56912345678 bash iniciar.sh
 | `WhatsApp rechazó el código` | Revisa el número (con código de país, sin `+`) y espera 5–10 min antes de reintentar |
 | `Sesión cerrada` | Borra la carpeta `auth` (`rm -rf auth`) y vuelve a vincular |
 | `No encontré ffmpeg` | En Termux: `pkg install ffmpeg` |
-| `.tt` dice que falta yt-dlp | `pip install -U yt-dlp` |
-| `.tt` deja de funcionar | Reinicia el bot (actualiza yt-dlp solo) y mira la sección TikTok |
+| Las descargas dicen que falta yt-dlp | `pip install -U yt-dlp` |
+| Una descarga deja de funcionar | Reinicia el bot (actualiza yt-dlp solo) y mira la sección de Descargas |
+| `.yt mp3` falla | Falta ffmpeg (`pkg install ffmpeg` en Termux) |
 | El bot no responde | ¿Escribiste `.akx on` en ese chat? ¿Es un chat privado? |
 
 ## 📄 Licencia

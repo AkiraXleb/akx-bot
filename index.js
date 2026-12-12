@@ -2,7 +2,7 @@
 const updater = require('./core/updater');
 const jobs = require('./core/jobs');
 const { startBot } = require('./core/bot');
-const { findYtDlp } = require('./lib/tiktok-dl');
+const { findYtDlp } = require('./lib/downloader');
 
 // Si el bot se actualizó: reinicia (solo si lo lanzó launcher.js) cuando no haya trabajos en curso
 async function applyRestart() {

@@ -8,7 +8,8 @@ const config = require('../config');
 const chats = require('./chats');
 const jobs = require('./jobs');
 const { unwrap, getText } = require('./messages');
-const { loadCommands, buildHelp } = require('./commands');
+const { loadCommands, buildHelp, suggest } = require('./commands');
+const { makeT, lookup } = require('./i18n');
 
 const logger = pino({ level: 'silent' });
 
@@ -26,7 +27,7 @@ async function loadBaileys() {
  * Devuelve la función que atiende cada mensaje. Está separada de la conexión para poder probarla.
  */
 function createHandler({ baileys, commands = loadCommands(), chatStore = chats, log = logger }) {
-  const helpText = () => buildHelp(commands.list, config);
+  const langOf = (jid) => (chatStore.getLang && chatStore.getLang(jid)) || config.DEFAULT_LANG;
 
   return async function handle(sock, msg) {
     if (!msg.message) return;
@@ -40,17 +41,26 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
     // ".nombre argumentos"  (el nombre va hasta el primer espacio: ".salir" no activa ".s")
     const match = text.match(/^\.(\S+)(?:\s+([\s\S]*))?$/);
     if (!match) return;
+    const lang = langOf(jid);
+    const send = (content) => sock.sendMessage(jid, content, { quoted: msg });
     const cmd = commands.map.get(match[1].toLowerCase());
-    if (!cmd) return;
+    if (!cmd) {
+      // Comando que no existe: si el bot está activo y se parece a uno real, se sugiere
+      if (chatStore.isActive(jid)) {
+        const guess = suggest(match[1], commands.map);
+        if (guess) await send({ text: makeT(null, lang, { bot: config.BOT_NAME })('didyoumean', { typed: match[1], suggest: guess }) });
+      }
+      return;
+    }
     if (!cmd.always && !chatStore.isActive(jid)) return; // apagado en este chat: ignora todo
     const args = (match[2] || '').trim();
 
-    const send = (content) => sock.sendMessage(jid, content, { quoted: msg });
     const ctx = {
-      sock, jid, msg, m, text, args, config, baileys, logger: log,
+      sock, jid, msg, m, text, args, config, baileys, logger: log, lang,
       chats: chatStore,
       commands: commands.list,
-      helpText,
+      t: makeT(cmd, lang, { bot: config.BOT_NAME }),   // ctx.t('clave', { var: valor }) → texto en el idioma del chat
+      helpText: () => buildHelp(commands.list, lang, config),
       send,
       reply: (t) => send({ text: t }),
       react: (emoji) => sock.sendMessage(jid, { react: { text: emoji, key: msg.key } }),
@@ -59,14 +69,16 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
       tracked: jobs.tracked,
     };
 
-    // Ayuda de cada comando: ".s ayuda"
-    if (cmd.help && /^(ayuda|help)$/i.test(args)) return ctx.reply(cmd.help);
+    // Ayuda de cada comando: ".s ayuda" / ".s help"
+    const help = lookup(cmd, lang, 'help');
+    if (help && /^(ayuda|help|\?)$/i.test(args)) return ctx.reply(ctx.t('help'));
 
     try {
       await cmd.run(ctx);
     } catch (e) {
       console.error(`Error en .${cmd.name}:`, e.message);
-      await ctx.reply(e.friendly || `⚠️ Algo salió mal con *.${cmd.name}*. Intenta de nuevo o con otro archivo.`).catch(() => {});
+      const msgText = e.i18n ? ctx.t(e.i18n, e.vars) : e.friendly || ctx.t('oops', { cmd: cmd.name });
+      await ctx.reply(msgText).catch(() => {});
     }
   };
 }

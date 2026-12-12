@@ -6,6 +6,7 @@
 // Qué tienes en "ctx":
 //   ctx.args        → lo que escribieron después del comando (".hola mundo" → "mundo")
 //   ctx.text        → el mensaje completo
+//   ctx.t('clave', {x}) → texto en el idioma del chat   ctx.lang → 'es' o 'en'
 //   ctx.reply(txt)  → responde con texto            ctx.react('✅') → reacciona al mensaje
 //   ctx.send({...}) → manda cualquier mensaje de Baileys (video, sticker, documento...)
 //   ctx.download(m) → descarga el medio de un mensaje (devuelve un Buffer)
@@ -13,9 +14,25 @@
 //   ctx.config      → ajustes de config.js          ctx.jid / ctx.msg / ctx.m → el chat y el mensaje
 module.exports = {
   name: 'hola',
-  summary: '*.hola* → saluda 👋',
-  help: '*.hola* — Te saludo. Prueba: *.hola Ana*',
+  category: 'other', // bot | sticker | download | other  (el grupo del menú donde aparece)
+  // Textos en cada idioma. Si falta uno, se usa español. "summary" y "example" salen en .menu; "help" en ".hola ayuda"
+  i18n: {
+    es: {
+      summary: 'Te saluda 👋',
+      example: '.hola Ana',
+      help: '*.hola* — Te saludo. Prueba: *.hola Ana*',
+      hi: '¡Hola, {name}! 👋', // {name} se rellena al usar ctx.t('hi', { name: '...' })
+      hi0: '¡Hola! 👋',
+    },
+    en: {
+      summary: 'Says hi 👋',
+      example: '.hola Ana',
+      help: '*.hola* — I say hi. Try: *.hola Ana*',
+      hi: 'Hi, {name}! 👋',
+      hi0: 'Hi! 👋',
+    },
+  },
   async run(ctx) {
-    await ctx.reply(ctx.args ? `¡Hola, ${ctx.args}! 👋` : '¡Hola! 👋');
+    await ctx.reply(ctx.args ? ctx.t('hi', { name: ctx.args }) : ctx.t('hi0'));
   },
 };

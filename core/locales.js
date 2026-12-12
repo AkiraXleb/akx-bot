@@ -1,0 +1,87 @@
+// Textos del bot en cada idioma (los de cada comando están en su propio archivo, en "i18n").
+// Para agregar un idioma: copia el bloque "es", tradúcelo y añádelo también en LANGS de core/i18n.js.
+module.exports = {
+  es: {
+    'menu.title': '*{bot}* 🤖',
+    'menu.subtitle': '_Solo funciona en chats privados donde lo activaste._',
+    'menu.example': 'Ej:',
+    'menu.footer': '💡 Detalles de un comando: *.comando ayuda* (ej: *.yt ayuda*)\n🌐 Idioma: *.lang en* → English',
+    'cat.bot': '🤖 *BOT*',
+    'cat.sticker': '🎬 *STICKERS*',
+    'cat.download': '📥 *DESCARGAS*',
+    'cat.other': '✨ *OTROS*',
+
+    'didyoumean': '🤔 No conozco *.{typed}*. ¿Quisiste decir *.{suggest}*?\nEscribe *.menu* para ver todo lo que puedo hacer.',
+    'oops': '⚠️ Algo salió mal con *.{cmd}*. Intenta de nuevo o con otro archivo.',
+
+    'akx.on': '✅ *{bot} activado* en este chat.\nEscribe *.menu* para ver qué puedo hacer.\n\n🌐 Idioma: *.lang en* → English',
+    'akx.off': '💤 {bot} desactivado en este chat. Para volver: *.akx on*',
+    'akx.isoff': 'El bot está apagado en este chat. Escribe *.akx on* para activarlo.',
+
+    'lang.current': '🌐 Idioma de este chat: *Español*\nPara cambiarlo: *.lang en* (English) o *.lang es* (Español)',
+    'lang.set': '✅ Listo, ahora te hablo en *español*.',
+
+    'err.BAD_LINK': '⚠️ Ese link no es compatible. Acepto links de *TikTok, YouTube, Instagram y X (Twitter)*.',
+    'err.NO_YTDLP': '⚠️ Falta yt-dlp en el equipo donde corre el bot. En Termux: *pip install -U yt-dlp*',
+    'err.TIMEOUT': '⚠️ {platform} tardó demasiado en responder. Intenta de nuevo.',
+    'err.PRIVATE': '⚠️ Ese contenido es privado o no está disponible.',
+    'err.LOGIN': '⚠️ {platform} pide iniciar sesión para ver eso. Se puede resolver con un archivo *cookies.txt* (mira el README).',
+    'err.BOTCHECK': '⚠️ YouTube me pidió verificar que no soy un robot. Se puede resolver con un archivo *cookies.txt* (mira el README) o actualizando yt-dlp.',
+    'err.TOO_BIG': '⚠️ Es muy pesado (máx {mb} MB). Prueba con menos calidad (*.yt 360 <link>*) o solo el audio (*.yt mp3 <link>*).',
+    'err.TOO_LONG': '⚠️ Es muy largo (máx {min} minutos).',
+    'err.NO_VIDEO': '⚠️ No encontré un video en ese link (¿es una publicación de solo fotos?).',
+    'err.UNAVAILABLE': '⚠️ Ese video ya no está disponible o fue eliminado.',
+    'err.NO_FFMPEG': '⚠️ Falta ffmpeg en el equipo donde corre el bot. En Termux: *pkg install ffmpeg*',
+    'err.BLOCKED': '⚠️ {platform} bloqueó la descarga. Actualiza yt-dlp (*pip install -U yt-dlp*) y reinicia el bot. Si sigue, mira la sección de solución de problemas del README.',
+    'err.GENERIC': '⚠️ No pude descargar eso. Intenta de nuevo en un momento.',
+
+    'dl.caption': '📥 {title}\n_{bot}_',
+    'dl.caption.plain': '📥 Descargado con {bot}',
+    'dl.noaudio': '⚠️ Ese video no tiene audio que extraer.',
+
+    'sticker.noaudio': '🔇 Ese video no tiene audio, te lo mandé sin sonido.',
+    'sticker.big': '⚠️ El video es muy pesado (máx 50 MB).',
+  },
+
+  en: {
+    'menu.title': '*{bot}* 🤖',
+    'menu.subtitle': '_Works only in private chats where you turned it on._',
+    'menu.example': 'e.g.',
+    'menu.footer': '💡 Details of a command: *.command help* (e.g. *.yt help*)\n🌐 Language: *.lang es* → Español',
+    'cat.bot': '🤖 *BOT*',
+    'cat.sticker': '🎬 *STICKERS*',
+    'cat.download': '📥 *DOWNLOADS*',
+    'cat.other': '✨ *OTHER*',
+
+    'didyoumean': '🤔 I don\'t know *.{typed}*. Did you mean *.{suggest}*?\nType *.menu* to see everything I can do.',
+    'oops': '⚠️ Something went wrong with *.{cmd}*. Try again or with another file.',
+
+    'akx.on': '✅ *{bot} is on* in this chat.\nType *.menu* to see what I can do.\n\n🌐 Idioma: *.lang es* → Español',
+    'akx.off': '💤 {bot} is off in this chat. To turn it back on: *.akx on*',
+    'akx.isoff': 'The bot is off in this chat. Type *.akx on* to turn it on.',
+
+    'lang.current': '🌐 Language of this chat: *English*\nTo change it: *.lang es* (Español) or *.lang en* (English)',
+    'lang.set': '✅ Done, I\'ll talk to you in *English* now.',
+
+    'err.BAD_LINK': '⚠️ That link isn\'t supported. I accept links from *TikTok, YouTube, Instagram and X (Twitter)*.',
+    'err.NO_YTDLP': '⚠️ yt-dlp is missing on the machine running the bot. On Termux: *pip install -U yt-dlp*',
+    'err.TIMEOUT': '⚠️ {platform} took too long to respond. Try again.',
+    'err.PRIVATE': '⚠️ That content is private or unavailable.',
+    'err.LOGIN': '⚠️ {platform} asks for a login to see that. A *cookies.txt* file can fix it (see the README).',
+    'err.BOTCHECK': '⚠️ YouTube asked me to prove I\'m not a robot. A *cookies.txt* file (see the README) or updating yt-dlp can fix it.',
+    'err.TOO_BIG': '⚠️ It\'s too big (max {mb} MB). Try a lower quality (*.yt 360 <link>*) or audio only (*.yt mp3 <link>*).',
+    'err.TOO_LONG': '⚠️ It\'s too long (max {min} minutes).',
+    'err.NO_VIDEO': '⚠️ I couldn\'t find a video in that link (is it a photo-only post?).',
+    'err.UNAVAILABLE': '⚠️ That video is no longer available or was deleted.',
+    'err.NO_FFMPEG': '⚠️ ffmpeg is missing on the machine running the bot. On Termux: *pkg install ffmpeg*',
+    'err.BLOCKED': '⚠️ {platform} blocked the download. Update yt-dlp (*pip install -U yt-dlp*) and restart the bot. If it keeps failing, see the troubleshooting section of the README.',
+    'err.GENERIC': '⚠️ I couldn\'t download that. Try again in a moment.',
+
+    'dl.caption': '📥 {title}\n_{bot}_',
+    'dl.caption.plain': '📥 Downloaded with {bot}',
+    'dl.noaudio': '⚠️ That video has no audio to extract.',
+
+    'sticker.noaudio': '🔇 That video has no audio, so I sent it without sound.',
+    'sticker.big': '⚠️ The video is too big (max 50 MB).',
+  },
+};

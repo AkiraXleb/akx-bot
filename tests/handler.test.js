@@ -28,7 +28,12 @@ if (FF) {
 // Almacén de chats en memoria (no escribe data/chats.json)
 function memoryChats() {
   const on = new Set();
-  return { isPrivateChat: chats.isPrivateChat, isActive: (j) => on.has(j), enable: (j) => on.add(j), disable: (j) => on.delete(j) };
+  const langs = {};
+  return {
+    isPrivateChat: chats.isPrivateChat,
+    isActive: (j) => on.has(j), enable: (j) => on.add(j), disable: (j) => on.delete(j),
+    getLang: (j) => langs[j] || null, setLang: (j, l) => { langs[j] = l; },
+  };
 }
 
 async function setup(extra = {}) {
@@ -58,7 +63,7 @@ async function setup(extra = {}) {
 
 test('carga los comandos de commands/', () => {
   const { map } = loadCommands();
-  for (const n of ['akx', 's', 'tt']) assert.ok(map.has(n), `falta .${n}`);
+  for (const n of ['akx', 'menu', 'lang', 's', 'tt', 'yt', 'ig', 'x', 'dl']) assert.ok(map.has(n), `falta .${n}`);
 });
 
 test('NUNCA responde en grupos, comunidades, canales ni estados', async () => {
@@ -135,19 +140,30 @@ test('.s mudo manda sticker normal sin audio', { skip: !FF && 'no hay ffmpeg' },
 });
 
 const FAKE = path.join(tmp, 'fake-ytdlp.sh');
+const MODE = path.join(tmp, 'mode.txt'); // el fake lee aquí cómo debe portarse (ok, private, big...)
+const ARGS = path.join(tmp, 'args.txt');
 fs.writeFileSync(FAKE, `#!/bin/bash
 [ "$1" = "--version" ] && { echo 2026.01.01; exit 0; }
 [ "$1" = "--list-impersonate-targets" ] && { echo "Chrome-131  Macos-14  curl_cffi"; exit 0; }
-out=""; prev=""; for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
-cp "${VIDEO}" "\${out/%(ext)s/mp4}"
+echo "$@" >> "${ARGS}"
+mode=$(cat "${MODE}" 2>/dev/null || echo ok)
+[ "$mode" = "private" ] && { echo "ERROR: [Instagram] This account is private" >&2; exit 1; }
+[ "$mode" = "bot" ] && { echo "ERROR: Sign in to confirm you're not a bot" >&2; exit 1; }
+if [ "$mode" = "big720" ]; then case "$*" in *"height<=720"*|*"height<=480"*) echo "File is larger than max-filesize" >&2; exit 1;; esac; fi
+out=""; title=""; prev=""; for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; [ "$prev" = "%(title).100s" ] && title="$a"; prev="$a"; done
+[ -n "$title" ] && echo "Mi video genial" > "$title"
+case "$*" in *" -x "*) cp "${VIDEO}" "\${out/%(ext)s/mp3}";; *) cp "${VIDEO}" "\${out/%(ext)s/mp4}";; esac
 `, { mode: 0o755 });
 const skipTT = (!FF && 'no hay ffmpeg') || (process.platform === 'win32' && 'prueba solo para Linux/Mac');
 
-test('.tt rechaza links que no son de TikTok', async () => {
+test('los links que no son de TikTok/YouTube/Instagram/X se rechazan', async () => {
   const t = await setup();
   await t.say('.akx on');
   await t.say('.tt https://evil.com/x');
-  assert.match(t.texts().at(-1), /no es de TikTok/);
+  await t.say('.yt https://evil.com/?u=youtube.com');
+  await t.say('.dl https://notyoutube.com/watch?v=1');
+  assert.equal(t.sent.filter((x) => x.content.text && /no es compatible/.test(x.content.text)).length, 3);
+  assert.match(t.texts().at(-1), /no es compatible/);
 });
 
 test('.tt <link> manda el video', { skip: skipTT }, async () => {
@@ -176,4 +192,162 @@ test('si un comando falla, avisa sin romper el bot', async () => {
   t.store.enable(PRIVATE);
   await t.say('.boom');
   assert.match(t.texts().at(-1), /Algo salió mal con \*\.boom\*/);
+});
+
+// ---------- idiomas, menú y descargas nuevas ----------
+
+test('.menu muestra categorías en español por defecto y en inglés tras .lang en', async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.menu');
+  const es = t.texts().at(-1);
+  assert.match(es, /DESCARGAS/);
+  assert.match(es, /\*\.yt\*/);
+  await t.say('.lang en');
+  assert.match(t.texts().at(-1), /English/);
+  await t.say('.menu');
+  const en = t.texts().at(-1);
+  assert.match(en, /DOWNLOADS/);
+  assert.doesNotMatch(en, /DESCARGAS/);
+  await t.say('.yt help');
+  assert.match(t.texts().at(-1), /I send you the video/);
+  await t.say('.lang es');
+  await t.say('.yt ayuda');
+  assert.match(t.texts().at(-1), /te mando el video/);
+});
+
+test('el idioma es por chat', async () => {
+  const t = await setup();
+  const OTHER = '56911111111@s.whatsapp.net';
+  await t.say('.akx on'); await t.say('.akx on', { jid: OTHER });
+  await t.say('.lang en');
+  await t.say('.menu', { jid: OTHER });
+  assert.match(t.sent.at(-1).content.text, /DESCARGAS/);
+  await t.say('.menu');
+  assert.match(t.sent.at(-1).content.text, /DOWNLOADS/);
+});
+
+test('.lang sin argumento dice el idioma actual; uno desconocido también', async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.lang');
+  assert.match(t.texts().at(-1), /Español/);
+  await t.say('.lang klingon');
+  assert.match(t.texts().at(-1), /Español/);
+  await t.say('.idioma english');
+  assert.match(t.texts().at(-1), /English/);
+});
+
+test('un error de tipeo sugiere el comando correcto (solo si el bot está activo)', async () => {
+  const t = await setup();
+  await t.say('.yy https://youtu.be/x');
+  assert.equal(t.sent.length, 0);
+  await t.say('.akx on');
+  await t.say('.mnu');
+  assert.match(t.texts().at(-1), /¿Quisiste decir \*\.menu\*\?/);
+  await t.say('.lang en');
+  await t.say('.instagrm');
+  assert.match(t.texts().at(-1), /Did you mean \*\.instagram\*|Did you mean \*\.ig\*/);
+});
+
+test('platformOf y parseDlArgs', () => {
+  const { platformOf } = require('../lib/downloader');
+  const { parseDlArgs } = require('../lib/download-command');
+  assert.equal(platformOf('https://youtu.be/abc'), 'youtube');
+  assert.equal(platformOf('https://www.youtube.com/shorts/abc'), 'youtube');
+  assert.equal(platformOf('https://music.youtube.com/watch?v=1'), 'youtube');
+  assert.equal(platformOf('https://www.instagram.com/reel/abc/'), 'instagram');
+  assert.equal(platformOf('https://x.com/u/status/1'), 'x');
+  assert.equal(platformOf('https://twitter.com/u/status/1'), 'x');
+  assert.equal(platformOf('https://vm.tiktok.com/abc'), 'tiktok');
+  assert.equal(platformOf('https://evil.com/youtube.com'), null);
+  assert.equal(platformOf('https://youtube.com.evil.com/x'), null);
+  assert.equal(platformOf('ftp://youtube.com/x'), null);
+  assert.deepEqual(parseDlArgs('mp3'), { audio: true, height: null, sticker: false, stickerArgs: '' });
+  assert.equal(parseDlArgs('480p').height, 480);
+  const st = parseDlArgs('s hd 0-8 Gato bailando');
+  assert.equal(st.sticker, true);
+  assert.equal(st.stickerArgs, 'hd 0-8 Gato bailando');
+  assert.equal(parseDlArgs('mp3 s').audio, false); // sticker gana
+});
+
+for (const [cmd, link] of [
+  ['yt', 'https://youtu.be/abc123'],
+  ['ig', 'https://www.instagram.com/reel/Cabc/'],
+  ['x', 'https://x.com/user/status/1234567890'],
+  ['dl', 'https://www.tiktok.com/@u/video/1'],
+]) {
+  test(`.${cmd} <link> manda el video con su título`, { skip: skipTT }, async () => {
+    process.env.YTDLP_PATH = FAKE;
+    fs.writeFileSync(MODE, 'ok');
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say(`.${cmd} ${link}`);
+    const v = t.sent.find((s) => s.content.video);
+    assert.ok(v, 'debe mandar el video');
+    assert.match(v.content.caption, /Mi video genial/);
+  });
+}
+
+test('.yt mp3 <link> manda solo el audio; responde a un mensaje con el link', { skip: skipTT }, async () => {
+  process.env.YTDLP_PATH = FAKE;
+  fs.writeFileSync(MODE, 'ok');
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.yt mp3 https://youtu.be/abc');
+  assert.ok(t.sent.some((s) => s.content.audio && s.content.mimetype === 'audio/mpeg'));
+  await t.say('.yt mp3', { quotedText: 'escucha esto https://youtu.be/xyz' });
+  assert.equal(t.sent.filter((s) => s.content.audio).length, 2);
+});
+
+test('.yt <link> s → sticker con sonido; .ig <link> s también', { skip: skipTT }, async () => {
+  process.env.YTDLP_PATH = FAKE;
+  fs.writeFileSync(MODE, 'ok');
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.yt https://youtu.be/abc s 0-3 Mi sticker');
+  await t.say('.ig https://www.instagram.com/reel/Cabc/ s');
+  assert.equal(t.relayed.length, 2);
+});
+
+test('YouTube pesado: baja la calidad solo (720 → 480 → 360)', { skip: skipTT }, async () => {
+  process.env.YTDLP_PATH = FAKE;
+  fs.writeFileSync(MODE, 'big720');
+  fs.writeFileSync(ARGS, '');
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.yt https://youtu.be/abc');
+  assert.ok(t.sent.some((s) => s.content.video), 'termina mandando el video');
+  const calls = fs.readFileSync(ARGS, 'utf8');
+  assert.match(calls, /height<=720/);
+  assert.match(calls, /height<=480/);
+  assert.match(calls, /height<=360/);
+  // si pides una calidad concreta no cambia sola
+  fs.writeFileSync(ARGS, '');
+  await t.say('.yt 480 https://youtu.be/abc');
+  assert.match(t.texts().at(-1), /muy pesado/);
+  assert.doesNotMatch(fs.readFileSync(ARGS, 'utf8'), /height<=360/);
+});
+
+test('los errores de descarga salen traducidos al idioma del chat', { skip: skipTT }, async () => {
+  process.env.YTDLP_PATH = FAKE;
+  const t = await setup();
+  await t.say('.akx on');
+  fs.writeFileSync(MODE, 'private');
+  await t.say('.ig https://www.instagram.com/reel/Cabc/');
+  assert.match(t.texts().at(-1), /privado/);
+  await t.say('.lang en');
+  await t.say('.ig https://www.instagram.com/reel/Cabc/');
+  assert.match(t.texts().at(-1), /private/);
+  fs.writeFileSync(MODE, 'bot');
+  await t.say('.yt https://youtu.be/abc');
+  assert.match(t.texts().at(-1), /not a robot/);
+  fs.writeFileSync(MODE, 'ok');
+});
+
+test('un comando sin link muestra su ayuda', async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.ig');
+  assert.match(t.texts().at(-1), /Instagram/);
 });
