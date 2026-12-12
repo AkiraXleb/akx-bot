@@ -18,7 +18,7 @@ function run(cmd, args, opts = {}) {
     let out = '';
     let p;
     try {
-      p = spawn(cmd, args, { cwd: opts.cwd || ROOT, stdio: ['ignore', 'pipe', 'pipe'], shell: false });
+      p = spawn(cmd, args, { cwd: opts.cwd || ROOT, stdio: ['ignore', 'pipe', 'pipe'], shell: !!opts.shell });
     } catch (e) {
       return resolve({ code: -1, out: String(e.message) });
     }
@@ -43,7 +43,9 @@ async function updateBotCode() {
 
   const dirty = await git('status', '--porcelain', '--untracked-files=no');
   if (dirty.code !== 0) return { updated: false, reason: 'no pude leer el estado de git' };
-  if (dirty.out.trim()) return { updated: false, reason: 'tienes cambios locales en el código; no se toca nada' };
+  // package-lock.json lo reescribe npm solo: no cuenta como cambio tuyo
+  const mine = dirty.out.split('\n').map((l) => l.trim()).filter((l) => l && !/\spackage-lock\.json$/.test(l));
+  if (mine.length) return { updated: false, reason: 'tienes cambios locales en el código; no se toca nada' };
 
   const fetch = await git('fetch', '--quiet', 'origin', BRANCH);
   if (fetch.code !== 0) return { updated: false, reason: 'sin conexión con GitHub' };
@@ -57,14 +59,17 @@ async function updateBotCode() {
   if (anc.code !== 0) return { updated: false, reason: 'tu copia se desvió de GitHub; no se toca nada' };
 
   const changed = (await git('diff', '--name-only', 'HEAD', `origin/${BRANCH}`)).out.split('\n').map((s) => s.trim());
+  await git('checkout', '--', 'package-lock.json'); // descarta lo que npm le hubiera cambiado, para que el merge no choque
   const merge = await git('merge', '--ff-only', '--quiet', `origin/${BRANCH}`);
   if (merge.code !== 0) return { updated: false, reason: 'no pude aplicar la actualización' };
 
   if (changed.includes('package.json') || changed.includes('package-lock.json')) {
     const args = ['install', '--no-audit', '--no-fund'];
     if ((process.env.PREFIX || '').includes('com.termux')) args.push('--omit=optional');
-    const npm = await run(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, { timeoutMs: 600000 });
+    // En Windows, npm es un .cmd y Node moderno no lo deja ejecutar sin shell (los argumentos son fijos, no vienen de nadie)
+    const npm = await run('npm', args, { timeoutMs: 600000, shell: process.platform === 'win32' });
     if (npm.code !== 0) console.log('⚠️ npm install falló tras actualizar:', npm.out.trim().split('\n').pop());
+    await git('checkout', '--', 'package-lock.json'); // que npm no deje el repo "sucio" y bloquee la próxima actualización
   }
   return { updated: true, reason: `${head.slice(0, 7)} → ${remote.slice(0, 7)}` };
 }
