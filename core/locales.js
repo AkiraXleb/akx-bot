@@ -48,6 +48,28 @@ module.exports = {
 
     'sticker.noaudio': '🔇 Ese video no tiene audio, te lo mandé sin sonido.',
     'sticker.big': '⚠️ El video es muy pesado (máx 50 MB).',
+
+    // Menú según el archivo que mandas sin comando
+    'fm.title': '🤔 *¿Qué quieres hacer con esto?*',
+    'fm.reply': '👉 Responde solo con el *número* (por ejemplo *1*).',
+    'fm.hint.meme': '💡 ¿Con texto? Responde al archivo con *.meme tu texto*',
+    'fm.sticker.video': 'Sticker con sonido 🔊',
+    'fm.sticker.photo': 'Sticker',
+    'fm.circle': 'Sticker redondo ⭕',
+    'fm.boomerang': 'Sticker ida y vuelta 🔁',
+    'fm.bw': 'Sticker en blanco y negro',
+    'fm.mp3': 'Solo el audio (MP3) 🎧',
+    'fm.mp3.audio': 'Pasarlo a MP3 🎧',
+    'fm.mp3.sticker': 'Sacar su sonido (MP3) 🎧',
+    'fm.img': 'Pasarlo a foto 🖼️',
+    'fm.chipmunk': 'Voz de ardilla 🐿️',
+    'fm.robot': 'Voz de robot 🤖',
+    'fm.deep': 'Voz grave 👹',
+    'fm.echo': 'Con eco 🗣️',
+
+    // Fila de trabajos
+    'queue.wait': '⏳ Estoy ocupado con otros pedidos. El tuyo está en la fila: puesto *{pos}*. Empiezo apenas se libere un lugar.',
+    'queue.start': '▶️ ¡Tu turno! Ya estoy trabajando en tu pedido…',
   },
 
   en: {
@@ -97,5 +119,27 @@ module.exports = {
 
     'sticker.noaudio': '🔇 That video has no audio, so I sent it without sound.',
     'sticker.big': '⚠️ The video is too big (max 50 MB).',
+
+    // Menu based on the file you send without a command
+    'fm.title': '🤔 *What do you want to do with this?*',
+    'fm.reply': '👉 Reply with just the *number* (for example *1*).',
+    'fm.hint.meme': '💡 With text? Reply to the file with *.meme your text*',
+    'fm.sticker.video': 'Sticker with sound 🔊',
+    'fm.sticker.photo': 'Sticker',
+    'fm.circle': 'Round sticker ⭕',
+    'fm.boomerang': 'Back-and-forth sticker 🔁',
+    'fm.bw': 'Black and white sticker',
+    'fm.mp3': 'Audio only (MP3) 🎧',
+    'fm.mp3.audio': 'Convert to MP3 🎧',
+    'fm.mp3.sticker': 'Get its sound (MP3) 🎧',
+    'fm.img': 'Turn into a photo 🖼️',
+    'fm.chipmunk': 'Chipmunk voice 🐿️',
+    'fm.robot': 'Robot voice 🤖',
+    'fm.deep': 'Deep voice 👹',
+    'fm.echo': 'With echo 🗣️',
+
+    // Job queue
+    'queue.wait': '⏳ I\'m busy with other requests. Yours is in line: position *{pos}*. I\'ll start as soon as a spot frees up.',
+    'queue.start': '▶️ Your turn! I\'m working on your request now…',
   },
 };

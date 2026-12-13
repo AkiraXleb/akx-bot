@@ -15,6 +15,7 @@ module.exports = {
   aliases: ['fx', 'ardilla', 'robot', 'grave', 'eco'],
   category: 'audio',
   heavy: true,
+  files: true, // acepta "doc" para recibir el resultado como documento
   i18n: {
     es: {
       summary: 'Cambia la voz de un audio o video (ardilla, robot, eco...) 🎙️',
@@ -28,7 +29,8 @@ module.exports = {
 *Efectos:* ${list}
 
 *Ejemplos:* *.efecto ardilla* · *.efecto robot* · *.efecto eco*
-_Atajos: *.ardilla*, *.robot*, *.grave*, *.eco*_`,
+_Atajos: *.ardilla*, *.robot*, *.grave*, *.eco*_
+📄 Escribe *doc* al final para recibirlo como archivo de audio. Ej: *.efecto robot doc*`,
       none: '↩️ Responde a una *nota de voz, audio o video* con *.efecto ardilla* (u otro efecto).',
       which: `🤔 ¿Qué efecto? Escribe por ejemplo *.efecto robot*\nEfectos: ${list}`,
       noaudio: '⚠️ Eso no tiene audio.',
@@ -46,7 +48,8 @@ _Atajos: *.ardilla*, *.robot*, *.grave*, *.eco*_`,
 _(English names work too: chipmunk, deep, echo, reverse, fast, slow, phone, stadium)_
 
 *Examples:* *.efecto chipmunk* · *.efecto robot* · *.efecto echo*
-_Shortcuts: *.ardilla*, *.robot*, *.grave*, *.eco*_`,
+_Shortcuts: *.ardilla*, *.robot*, *.grave*, *.eco*_
+📄 Add *doc* at the end to get it as an audio file. e.g. *.efecto robot doc*`,
       none: '↩️ Reply to a *voice note, audio or video* with *.efecto robot* (or another effect).',
       which: `🤔 Which effect? Type e.g. *.efecto robot*\nEffects: ${list}`,
       noaudio: '⚠️ That has no audio.',

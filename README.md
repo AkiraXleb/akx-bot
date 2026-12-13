@@ -25,6 +25,10 @@ Hecho por **AkiraXleb** con **Claude**.
 - ✨ Efectos de sticker: velocidad, reversa, boomerang, blanco y negro, redondo; memes con texto (`.meme`) y stickers de texto (`.ttp` / `.attp` 🌈)
 - 🎙️ Efectos de voz (`.efecto ardilla`, `robot`, `eco`...), juegos (`.dado`, `.ppt`, `.bola`), encuestas, recordatorios, calculadora, clima y cambio de moneda
 - 🖼️ Fotos a sticker, sticker a foto (`.img`), audio de videos y stickers (`.mp3`), códigos QR (`.qr`) y `.ping`
+- 🤔 **Manda un archivo sin comando** y el bot pregunta qué hacer (*1. Sticker 2. Audio…*): respondes con el número
+- ⏳ Fila de trabajos: si el bot está ocupado te dice tu puesto y te avisa cuando empieza
+- 🩺 `.doctor` revisa ffmpeg, yt-dlp, Node, espacio y memoria, y dice cómo arreglar lo que falle
+- 📄 Agrega `doc` a una descarga, `.mp3`, `.img` o `.efecto` para recibir el resultado como documento (sin compresión)
 - 📱 Corre en Android sin PC (Termux)
 - 🔒 Solo funciona en chats privados y solo donde lo actives con `.akx on`
 - 🚫 **Nunca** responde en grupos, comunidades, canales, estados ni listas de difusión
@@ -129,6 +133,8 @@ Los chats activados se recuerdan aunque reinicies el bot.
 
 **Bot privado (opcional):** si defines la variable `AKX_ALLOWED` con tus números (`AKX_ALLOWED=56912345678,5491122334455`), solo esos números pueden hacer `.akx on`. Va en el entorno y no en el código, para no publicar números en el repo.
 **Límite por minuto:** los comandos pesados (stickers, descargas, `.mp3`...) tienen un tope por chat (`RATE_LIMIT_PER_MIN` en `config.js`) para que nadie sature el bot.
+**Fila de trabajos:** como máximo `MAX_PARALLEL_JOBS` trabajos a la vez (2 por defecto, o la variable `AKX_JOBS`); los demás esperan en fila y el bot avisa el puesto.
+**Menú por archivo:** si te mandan un video, foto, audio o sticker sin comando, el bot pregunta qué hacer. Lo que **tú** mandas a tus contactos nunca abre el menú. Para apagarlo: variable `AKX_FILE_MENU=0`.
 
 ## 🧰 Comandos
 
@@ -190,6 +196,9 @@ Para un comando nuevo con varios subcomandos en un mismo archivo, mira `commands
 | `.mp3` (respondiendo a un video, nota de voz o sticker con sonido) | Te manda el audio en MP3 |
 | `.qr <texto o link>` | Genera un código QR |
 | `.ping` | Estado: versión, tiempo encendido, yt-dlp y ffmpeg |
+| `.doctor` | Revisión completa (Node, ffmpeg, yt-dlp, espacio, memoria) con cómo arreglar cada problema |
+| *(archivo sin comando)* | Menú "¿Qué quieres hacer?": respondes con el número |
+| `... doc` | En descargas, `.mp3`, `.img` y `.efecto`: el resultado llega como documento |
 
 ### 🌐 Idioma (`.lang`)
 

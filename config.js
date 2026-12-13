@@ -17,4 +17,6 @@ module.exports = {
   MAX_DOWNLOAD_BYTES: 50 * 1024 * 1024, // tamaño máximo de lo que descarga (.tt .yt .ig .x)
   MAX_DOWNLOAD_MINUTES: 20,
   RATE_LIMIT_PER_MIN: 8,              // trabajos pesados (stickers, descargas...) por chat y por minuto
+  MAX_PARALLEL_JOBS: Number(process.env.AKX_JOBS) || 2, // trabajos pesados a la vez (los demás esperan en fila)
+  FILE_MENU: process.env.AKX_FILE_MENU !== '0', // si mandan un archivo sin comando, preguntar "¿Qué quieres hacer?"
 };

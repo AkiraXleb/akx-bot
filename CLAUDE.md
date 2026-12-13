@@ -13,7 +13,9 @@ Corre en Windows (pm2, archivos de `windows/`) y en Android (Termux). El dueño 
 - `core/bot.js` conexión, vinculación y **enrutador** (`createHandler`, exportado para pruebas)
 - `core/commands.js` carga `commands/*.js` (y `private/commands/*.js`), arma el `.menu` por categorías y sugiere comandos
 - `core/i18n.js` + `core/locales.js` textos generales ES/EN · `core/chats.js` chats activos e idioma por chat
-- `core/updater.js` auto-actualización (git ff-only, npm, yt-dlp) · `core/ratelimit.js` · `core/stats.js` · `core/reminders.js` · `core/jobs.js` · `core/extensions.js`
+- `core/updater.js` auto-actualización (git ff-only, npm, yt-dlp) · `core/ratelimit.js` · `core/stats.js` · `core/reminders.js` · `core/extensions.js`
+- `core/jobs.js` fila de trabajos (`ctx.tracked`) · `core/filemenu.js` menú "¿Qué quieres hacer?" al mandar un archivo sin comando
+- Comandos con `files: true` aceptan `doc` (primera o última palabra) y `ctx.send` convierte video/foto/audio en documento
 - `lib/converter.js` todo lo de ffmpeg (stickers, efectos, texto, voz) · `lib/stickers.js` · `lib/exif.js`
 - `lib/downloader.js` yt-dlp (TikTok/YouTube/Instagram/X) · `lib/download-command.js` fábrica de comandos de descarga
 - `commands/*.js` un archivo por comando (o una lista: ver `commands/juegos.js`); plantilla en `commands/_plantilla.js.txt`
@@ -32,7 +34,7 @@ Corre en Windows (pm2, archivos de `windows/`) y en Android (Termux). El dueño 
 8. Cada cambio: prueba en `tests/handler.test.js`, subir versión en `package.json` y una entrada en `CHANGELOG.md`. Commits en español.
 
 ## Plan (próximas versiones)
-- **v1.5 — experiencia:** menú según el archivo recibido (mandas un video sin comando → "¿Qué quieres hacer? 1. Sticker 2. Audio…", respuesta con número),
+- ✅ **v1.5 — experiencia (hecho en 1.5.0):** menú según el archivo recibido (mandas un video sin comando → "¿Qué quieres hacer? 1. Sticker 2. Audio…", respuesta con número),
   cola de trabajos con progreso ("⏳ 2 en espera"), `.doctor` (revisa ffmpeg/yt-dlp/node/espacio), opción de recibir resultados como documento.
 - **v1.6 — herramientas (solo ffmpeg/npm):** video `.comprimir 10mb` `.convertir` `.cortar 0:10 0:25` `.gif` `.frame 0:05`;
   audio `.normalizar` `.limpiar` `.silencios`; stickers `.pack` (varios de un video); imágenes `.tamaño` `.leerqr` `.info` `.privacidad`;

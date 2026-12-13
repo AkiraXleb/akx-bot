@@ -39,13 +39,14 @@ function memoryChats() {
 
 async function setup(extra = {}) {
   require('../core/ratelimit').reset();
+  require('../core/filemenu').reset();
   const real = await loadBaileys();
-  const baileys = { ...real, downloadMediaMessage: async () => fs.readFileSync(VIDEO) };
+  const baileys = { ...real, downloadMediaMessage: async () => fs.readFileSync(extra.file || VIDEO) };
   const sent = [];
   const relayed = [];
   const sock = {
     user: { id: '999:1@s.whatsapp.net' },
-    sendMessage: async (jid, content) => { sent.push({ jid, content }); },
+    sendMessage: async (jid, content, opts) => { sent.push({ jid, content, opts }); return { key: { remoteJid: jid, id: 'S' + sent.length } }; },
     relayMessage: async (jid, message) => { relayed.push({ jid, message }); },
     waUploadToServer: async () => ({ mediaUrl: 'https://mmg.whatsapp.net/x', directPath: '/x' }),
   };
@@ -59,8 +60,10 @@ async function setup(extra = {}) {
         : { conversation: text };
     return handle(sock, { key: { remoteJid: jid, id: 'ID' + Math.random(), participant, participantAlt, remoteJidAlt, fromMe }, message });
   };
+  // Manda un mensaje tal cual (por ejemplo un archivo sin comando)
+  const raw = (message, key = {}) => handle(sock, { key: { remoteJid: PRIVATE, id: 'ID' + Math.random(), ...key }, message });
   const texts = () => sent.map((s) => s.content.text).filter(Boolean);
-  return { say, sent, relayed, texts, store };
+  return { say, raw, sent, relayed, texts, store };
 }
 
 test('carga los comandos de commands/', () => {
@@ -748,4 +751,155 @@ cp "${VIDEO}" "\${out/%(ext)s/mp4}"
   assert.match(fs.readFileSync(ARGS, 'utf8'), /player_client=android/);
   process.env.YTDLP_PATH = FAKE;
   require('../lib/downloader')._reset();
+});
+
+// ---------- v1.5: menú según el archivo, fila de trabajos, .doctor y resultados como documento ----------
+const tick = () => new Promise((r) => setImmediate(r));
+
+test('menú según el archivo: un video sin comando pregunta qué hacer y el número elige', async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.raw({ videoMessage: { fileLength: 1000 } });
+  const menu = t.texts().at(-1);
+  assert.match(menu, /Qué quieres hacer/);
+  assert.match(menu, /1️⃣ Sticker con sonido/);
+  assert.match(menu, /\(\.mp3\)/);
+  assert.match(menu, /\.meme/, 'pista para el sticker con texto');
+  // las respuestas citan el archivo original
+  assert.equal(t.sent.at(-1).opts.quoted.message.videoMessage.fileLength, 1000);
+  const n = t.sent.length;
+  await t.say('9'); // no existe esa opción
+  await t.say('hola');
+  assert.equal(t.sent.length, n);
+  if (!FF) return;
+  await t.say('4'); // 4 = solo el audio
+  const a = t.sent.find((s) => s.content.audio);
+  assert.ok(a && a.content.mimetype === 'audio/mpeg', 'debe mandar el MP3 del video');
+  await t.say('1️⃣'); // también con el emoji del número; el menú sigue sirviendo para otra opción
+  assert.equal(t.relayed.length, 1, 'sticker con sonido');
+});
+
+test('menú según el archivo: fotos, audios y stickers tienen sus opciones; en inglés sale en inglés', async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.raw({ imageMessage: { caption: 'mira esto' } });
+  assert.match(t.texts().at(-1), /1️⃣ Sticker\b[\s\S]*Sticker redondo[\s\S]*blanco y negro/);
+  await t.raw({ audioMessage: { ptt: true } });
+  assert.match(t.texts().at(-1), /MP3[\s\S]*ardilla[\s\S]*robot/);
+  await t.raw({ stickerMessage: { isAnimated: false, audioMessage: {} } });
+  assert.match(t.texts().at(-1), /1️⃣ Pasarlo a foto[\s\S]*2️⃣ Sacar su sonido/);
+  const n = t.sent.length;
+  await t.raw({ stickerMessage: { isAnimated: true } }); // animado sin sonido: no hay nada que ofrecer
+  assert.equal(t.sent.length, n);
+  await t.say('.lang en');
+  await t.raw({ videoMessage: {} });
+  assert.match(t.texts().at(-1), /What do you want to do[\s\S]*Sticker with sound/);
+});
+
+test('menú según el archivo: no sale con el bot apagado, si lo mandas tú, ni con FILE_MENU apagado', async () => {
+  const config = require('../config');
+  const t = await setup();
+  await t.raw({ videoMessage: {} }); // bot apagado
+  assert.equal(t.sent.length, 0);
+  await t.say('.akx on');
+  const n = t.sent.length;
+  await t.raw({ videoMessage: {} }, { fromMe: true }); // lo mandas tú a un contacto
+  await t.say('1'); // un número sin menú pendiente no hace nada
+  config.FILE_MENU = false;
+  try { await t.raw({ videoMessage: {} }); } finally { config.FILE_MENU = true; }
+  assert.equal(t.sent.length, n);
+  for (const jid of ['120363@g.us', 'status@broadcast']) await t.raw({ videoMessage: {} }, { remoteJid: jid });
+  assert.equal(t.sent.length, n);
+});
+
+test('fila de trabajos: con 1 lugar, el segundo espera su turno y avisa el puesto', async () => {
+  const jobs = require('../core/jobs');
+  jobs.setLimit(1);
+  try {
+    const order = [];
+    let release;
+    const gate = new Promise((r) => { release = r; }); // fn arranca en una microtarea: el "release" se crea antes
+    const first = jobs.run(() => gate.then(() => order.push(1)));
+    const events = [];
+    const second = jobs.run(() => order.push(2), { onQueued: (p) => events.push(`fila ${p}`), onStart: () => events.push('empieza') });
+    const third = jobs.run(() => order.push(3), { onQueued: (p) => events.push(`fila3 ${p}`), onMove: (p) => events.push(`fila3 ahora ${p}`) });
+    assert.equal(jobs.count(), 3);
+    assert.deepEqual(jobs.status(), { running: 1, waiting: 2, limit: 1 });
+    release();
+    await Promise.all([first, second, third]);
+    assert.deepEqual(order, [1, 2, 3]);
+    assert.deepEqual(events, ['fila 1', 'fila3 2', 'empieza', 'fila3 ahora 1']);
+    assert.equal(jobs.count(), 0);
+    await assert.rejects(jobs.run(() => { throw new Error('x'); })); // un error no traba la fila
+    assert.equal(jobs.count(), 0);
+  } finally { jobs.setLimit(require('../config').MAX_PARALLEL_JOBS); }
+});
+
+test('fila de trabajos en el chat: "puesto 1" y luego edita el mismo mensaje a "tu turno"', async () => {
+  const jobs = require('../core/jobs');
+  const work = { name: 'trabajo', i18n: { es: { summary: 'x' }, en: { summary: 'x' } }, run: (ctx) => ctx.tracked(async () => ctx.reply('listo')) };
+  const t = await setup({ commands: { map: new Map([['trabajo', work]]), list: [work] } });
+  t.store.enable(PRIVATE);
+  jobs.setLimit(1);
+  try {
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    const busy = jobs.run(() => gate);
+    const p = t.say('.trabajo');
+    await tick();
+    assert.match(t.texts().at(-1), /en la fila: puesto \*1\*/);
+    const notice = t.sent.length; // id del aviso: 'S' + su número
+    release();
+    await Promise.all([busy, p]);
+    const edit = t.sent.find((s) => s.content.edit);
+    assert.ok(edit, 'debe editar el aviso');
+    assert.equal(edit.content.edit.id, 'S' + notice);
+    assert.match(edit.content.text, /Tu turno/);
+    assert.equal(t.texts().at(-1), 'listo');
+  } finally { jobs.setLimit(require('../config').MAX_PARALLEL_JOBS); }
+});
+
+test('"doc": solo como primera o última palabra; video/foto/audio pasan a documento', () => {
+  const { docFlag, asDocument, safeName } = require('../core/messages');
+  assert.deepEqual(docFlag('https://x.com/a doc'), { args: 'https://x.com/a', doc: true });
+  assert.deepEqual(docFlag('doc mp3 https://youtu.be/a'), { args: 'mp3 https://youtu.be/a', doc: true });
+  assert.deepEqual(docFlag('DOC'), { args: '', doc: true });
+  assert.equal(docFlag('Mi doc favorito').doc, false);
+  assert.equal(docFlag('').doc, false);
+  const b = Buffer.from('x');
+  assert.deepEqual(asDocument({ video: b, caption: 'c' }, 'Mi: video?'), { document: b, mimetype: 'video/mp4', fileName: 'Mi video.mp4', caption: 'c' });
+  assert.equal(asDocument({ image: b, mimetype: 'image/png' }, 'img').fileName, 'img.png');
+  assert.equal(asDocument({ audio: b, mimetype: 'audio/ogg; codecs=opus', ptt: true }, 'robot').fileName, 'robot.ogg');
+  assert.equal(asDocument({ audio: b, mimetype: 'audio/mpeg' }, 'x').mimetype, 'audio/mpeg');
+  assert.deepEqual(asDocument({ text: 'hola' }, 'x'), { text: 'hola' });
+  assert.equal(safeName('../../a\\b'), '.. .. a b');
+  assert.equal(safeName(''), 'archivo');
+});
+
+test('.mp3 doc manda el audio como documento; sin "doc" como audio normal', { skip: !FF && 'no hay ffmpeg' }, async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.mp3 doc', { video: true });
+  const d = t.sent.find((s) => s.content.document);
+  assert.ok(d, 'debe mandar un documento');
+  assert.equal(d.content.mimetype, 'audio/mpeg');
+  assert.equal(d.content.fileName, 'mp3.mp3');
+  assert.ok(!t.sent.some((s) => s.content.audio));
+});
+
+test('.doctor revisa el equipo y responde en el idioma del chat', async () => {
+  const { daysOld } = require('../commands/doctor')._test;
+  assert.equal(daysOld('2026.01.01', Date.UTC(2026, 0, 11)), 10);
+  assert.equal(daysOld('nightly'), null);
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.doctor');
+  const r = t.texts().at(-1);
+  assert.match(r, /Revisión del bot/);
+  assert.match(r, /Node\.js v\d+/);
+  assert.match(r, /Trabajos: 0 en curso, 0 en fila/);
+  assert.match(r, /Todo bien|cosa\(s\) que revisar/);
+  await t.say('.lang en');
+  await t.say('.check');
+  assert.match(t.texts().at(-1), /Bot check-up[\s\S]*Free memory/);
 });

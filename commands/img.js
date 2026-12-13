@@ -7,18 +7,19 @@ module.exports = {
   aliases: ['png', 'foto', 'photo'],
   category: 'sticker',
   heavy: true,
+  files: true, // acepta "doc" para recibir el resultado como documento
   i18n: {
     es: {
       summary: 'Convierte un sticker en foto (PNG)',
       example: 'responde a un sticker con .img',
-      help: '*.img* — Sticker ➡️ foto 🖼️\nResponde a un sticker con *.img* y te lo mando como imagen PNG.\n_Funciona con stickers normales; los animados todavía no._',
+      help: '*.img* — Sticker ➡️ foto 🖼️\nResponde a un sticker con *.img* y te lo mando como imagen PNG.\n_Funciona con stickers normales; los animados todavía no._\n📄 Escribe *doc* al final para recibirlo como documento. Ej: *.img doc*',
       noSticker: '↩️ Responde a un *sticker* con *.img* para convertirlo en foto.',
       animated: '⚠️ Ese sticker es animado y por ahora solo convierto los normales.',
     },
     en: {
       summary: 'Turn a sticker into a photo (PNG)',
       example: 'reply to a sticker with .img',
-      help: '*.img* — Sticker ➡️ photo 🖼️\nReply to a sticker with *.img* and I\'ll send it back as a PNG image.\n_Works with normal stickers; animated ones not yet._',
+      help: '*.img* — Sticker ➡️ photo 🖼️\nReply to a sticker with *.img* and I\'ll send it back as a PNG image.\n_Works with normal stickers; animated ones not yet._\n📄 Add *doc* at the end to get it as a document. e.g. *.img doc*',
       noSticker: '↩️ Reply to a *sticker* with *.img* to turn it into a photo.',
       animated: '⚠️ That sticker is animated, and for now I only convert normal ones.',
     },

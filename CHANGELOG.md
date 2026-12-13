@@ -1,5 +1,11 @@
 # Cambios / Changelog
 
+## 1.5.0
+- 🤔 **Menú según el archivo:** mandas un video, foto, audio o sticker sin comando y el bot pregunta "¿Qué quieres hacer?" (1. Sticker 2. Audio…); respondes con el número. Lo que tú mandas a tus contactos no lo activa; se apaga con `AKX_FILE_MENU=0`
+- ⏳ **Fila de trabajos:** máx 2 trabajos pesados a la vez (`AKX_JOBS`); si hay que esperar, avisa el puesto y edita ese mensaje cuando empieza
+- 🩺 **`.doctor`:** revisa Node, ffmpeg (y si escribe texto), yt-dlp (y si está viejo), espacio y memoria, con el comando para arreglar cada cosa
+- 📄 **Resultados como documento:** agrega `doc` a las descargas, `.mp3`, `.img` o `.efecto` (llega sin la compresión de WhatsApp)
+
 ## 1.4.2
 - 🤖 `CLAUDE.md` con la guía del proyecto para Claude Code
 - 🧪 Elige un ffmpeg que sepa escribir texto (el ffmpeg-static de Linux no trae `drawtext`): arregla `.meme`/`.ttp` en Linux y las pruebas de GitHub

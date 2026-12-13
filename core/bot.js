@@ -11,7 +11,8 @@ const ratelimit = require('./ratelimit');
 const stats = require('./stats');
 const reminders = require('./reminders');
 const extensions = require('./extensions');
-const { unwrap, getText } = require('./messages');
+const filemenu = require('./filemenu');
+const { unwrap, getText, docFlag, asDocument } = require('./messages');
 const { loadCommands, buildHelp, suggest } = require('./commands');
 const { makeT, lookup } = require('./i18n');
 
@@ -32,6 +33,7 @@ async function loadBaileys() {
  */
 function createHandler({ baileys, commands = loadCommands(), chatStore = chats, log = logger, ext = extensions.load() }) {
   const langOf = (jid) => (chatStore.getLang && chatStore.getLang(jid)) || config.DEFAULT_LANG;
+  jobs.setLimit(config.MAX_PARALLEL_JOBS);
 
   return async function handle(sock, msg) {
     if (!msg.message) return;
@@ -50,64 +52,110 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
 
     const m = unwrap(msg.message);
     const text = getText(m);
-    if (!text.startsWith('.')) return;
-
-    // ".nombre argumentos"  (el nombre va hasta el primer espacio: ".salir" no activa ".s")
-    const match = text.match(/^\.(\S+)(?:\s+([\s\S]*))?$/);
-    if (!match) return;
     const lang = langOf(jid);
-    const send = (content) => sock.sendMessage(jid, content, { quoted: msg });
-    const cmd = commands.map.get(match[1].toLowerCase());
 
-    // En esos otros chats, la extensión decide quién puede usar qué
-    if (shared) {
-      let g = null;
-      try { g = ext.gate({ jid, msg, cmd, senders, isOwner, chats: chatStore }); } catch {}
-      if (!g || !g.allow) return;
-      isOwner = Boolean(g.isOwner);
+    if (!text.startsWith('.')) {
+      // Sin comando: menú según el archivo (solo en privado, con el bot activo y si lo manda la otra persona;
+      // lo que tú mandas desde tu celular a tus contactos nunca abre el menú)
+      if (shared || !config.FILE_MENU || msg.key.fromMe || !chatStore.isActive(jid)) return;
+      // ¿Respondió con el número de una opción? → se ejecuta ese comando sobre el archivo del menú
+      const choice = filemenu.pick(jid, text);
+      if (choice) return dispatch(choice.msg, unwrap(choice.msg.message), choice.command);
+      const media = filemenu.mediaOf(m);
+      if (!media) return;
+      const options = filemenu.optionsFor(media.type, media.node, commands.map);
+      if (!options.length) return;
+      filemenu.remember(jid, msg, options);
+      const t = makeT(null, lang, { bot: config.BOT_NAME });
+      return sock.sendMessage(jid, { text: filemenu.render(t, media.type, options) }, { quoted: msg });
     }
+    return dispatch(msg, m, text);
 
-    if (!cmd) {
-      // Comando que no existe: si el bot está activo y se parece a uno real, se sugiere (solo en privado, para no molestar)
-      if (!shared && chatStore.isActive(jid)) {
-        const guess = suggest(match[1], commands.map);
-        if (guess) await send({ text: makeT(null, lang, { bot: config.BOT_NAME })('didyoumean', { typed: match[1], suggest: guess }) });
+    // Ejecuta ".comando argumentos" sobre msg (el mensaje que trae el archivo, si hay uno)
+    async function dispatch(msg, m, text) {
+      // ".nombre argumentos"  (el nombre va hasta el primer espacio: ".salir" no activa ".s")
+      const match = text.match(/^\.(\S+)(?:\s+([\s\S]*))?$/);
+      if (!match) return;
+      const cmd = commands.map.get(match[1].toLowerCase());
+      // "doc" al principio o al final → el resultado llega como documento (sin la compresión de WhatsApp)
+      const flag = cmd?.files ? docFlag(match[2] || '') : { args: match[2] || '', doc: false };
+      const rawSend = (content) => sock.sendMessage(jid, content, { quoted: msg });
+      let ctx = null;
+      const send = (content) => rawSend(flag.doc ? asDocument(content, ctx?.docName || cmd.name) : content);
+
+      // En esos otros chats, la extensión decide quién puede usar qué
+      if (shared) {
+        let g = null;
+        try { g = ext.gate({ jid, msg, cmd, senders, isOwner, chats: chatStore }); } catch {}
+        if (!g || !g.allow) return;
+        isOwner = Boolean(g.isOwner);
       }
-      return;
-    }
-    if (!cmd.always && !chatStore.isActive(jid)) return; // apagado en este chat: ignora todo
-    const args = (match[2] || '').trim();
 
-    const ctx = {
-      sock, jid, msg, m, text, args, config, baileys, logger: log, lang,
-      senders, // posibles identificadores del que escribe
-      shared, isOwner, ext,
-      chats: chatStore,
-      commands: commands.list,
-      t: makeT(cmd, lang, { bot: config.BOT_NAME }),   // ctx.t('clave', { var: valor }) → texto en el idioma del chat
-      helpText: () => buildHelp(commands.list, lang, config),
-      send,
-      reply: (t) => send({ text: t }),
-      react: (emoji) => sock.sendMessage(jid, { react: { text: emoji, key: msg.key } }),
-      download: (target) =>
-        baileys.downloadMediaMessage(target, 'buffer', {}, { logger: log, reuploadRequest: sock.updateMediaMessage }),
-      tracked: jobs.tracked,
-      stats,
-    };
+      if (!cmd) {
+        // Comando que no existe: si el bot está activo y se parece a uno real, se sugiere (solo en privado, para no molestar)
+        if (!shared && chatStore.isActive(jid)) {
+          const guess = suggest(match[1], commands.map);
+          if (guess) await send({ text: makeT(null, lang, { bot: config.BOT_NAME })('didyoumean', { typed: match[1], suggest: guess }) });
+        }
+        return;
+      }
+      if (!cmd.always && !chatStore.isActive(jid)) return; // apagado en este chat: ignora todo
+      const args = flag.args.trim();
+      const t = makeT(cmd, lang, { bot: config.BOT_NAME });
 
-    // Ayuda de cada comando: ".s ayuda" / ".s help"
-    const help = lookup(cmd, lang, 'help');
-    if (help && /^(ayuda|help|\?)$/i.test(args)) return ctx.reply(ctx.t('help'));
+      // Trabajos largos: van a la cola (máx MAX_PARALLEL_JOBS a la vez). Si hay que esperar, avisa el puesto
+      // en la fila y va editando ese mismo mensaje ("⏳ puesto 2" → "puesto 1" → "▶️ tu turno").
+      let holding = 0;
+      const tracked = async (fn) => {
+        if (holding) return fn(); // ya tiene su lugar (un trabajo dentro de otro)
+        let notice = null;
+        const edit = async (text) => {
+          const sent = await notice;
+          if (sent?.key) await sock.sendMessage(jid, { text, edit: sent.key }).catch(() => {});
+        };
+        holding++;
+        try {
+          return await jobs.run(fn, {
+            onQueued: (pos) => { notice = rawSend({ text: t('queue.wait', { pos }) }).catch(() => null); },
+            onMove: (pos) => edit(t('queue.wait', { pos })),
+            onStart: () => edit(t('queue.start')),
+          });
+        } finally { holding--; }
+      };
 
-    // Los comandos pesados (marcados con heavy: true) tienen un límite por minuto
-    if (cmd.heavy && !ratelimit.allow(shared ? `${jid}|${senders[0]}` : jid, config.RATE_LIMIT_PER_MIN)) return ctx.reply(ctx.t('ratelimit'));
+      ctx = {
+        sock, jid, msg, m, text, args, config, baileys, logger: log, lang,
+        senders, // posibles identificadores del que escribe
+        shared, isOwner, ext,
+        chats: chatStore,
+        commands: commands.list,
+        t,   // ctx.t('clave', { var: valor }) → texto en el idioma del chat
+        asDocument: flag.doc, // pidió el resultado como documento ("doc"); ctx.send ya lo convierte solo
+        docName: null,        // nombre del archivo cuando va como documento (sin extensión); si no, el del comando
+        helpText: () => buildHelp(commands.list, lang, config),
+        send,
+        reply: (t) => send({ text: t }),
+        react: (emoji) => sock.sendMessage(jid, { react: { text: emoji, key: msg.key } }),
+        download: (target) =>
+          baileys.downloadMediaMessage(target, 'buffer', {}, { logger: log, reuploadRequest: sock.updateMediaMessage }),
+        tracked,
+        stats,
+      };
 
-    try {
-      await cmd.run(ctx);
-    } catch (e) {
-      console.error(`Error en .${cmd.name}:`, e.message);
-      const msgText = e.i18n ? ctx.t(e.i18n, e.vars) : e.friendly || ctx.t('oops', { cmd: cmd.name });
-      await ctx.reply(msgText).catch(() => {});
+      // Ayuda de cada comando: ".s ayuda" / ".s help"
+      const help = lookup(cmd, lang, 'help');
+      if (help && /^(ayuda|help|\?)$/i.test(args)) return ctx.reply(ctx.t('help'));
+
+      // Los comandos pesados (marcados con heavy: true) tienen un límite por minuto
+      if (cmd.heavy && !ratelimit.allow(shared ? `${jid}|${senders[0]}` : jid, config.RATE_LIMIT_PER_MIN)) return ctx.reply(ctx.t('ratelimit'));
+
+      try {
+        await cmd.run(ctx);
+      } catch (e) {
+        console.error(`Error en .${cmd.name}:`, e.message);
+        const msgText = e.i18n ? ctx.t(e.i18n, e.vars) : e.friendly || ctx.t('oops', { cmd: cmd.name });
+        await ctx.reply(msgText).catch(() => {});
+      }
     }
   };
 }

@@ -50,4 +50,38 @@ function findMedia(msg, m, jid, types) {
   return null;
 }
 
-module.exports = { unwrap, getText, quotedText, findMedia };
+// "doc" (o "documento"/"document") como primera o última palabra → el resultado va como documento.
+// Solo primera o última para no comerse una palabra del medio (".s Mi doc favorito" sigue siendo un nombre).
+const DOC_WORDS = ['doc', 'documento', 'document'];
+function docFlag(args) {
+  const parts = String(args || '').trim().split(/\s+/).filter(Boolean);
+  const is = (w) => w !== undefined && DOC_WORDS.includes(w.toLowerCase());
+  if (is(parts[0])) return { args: parts.slice(1).join(' '), doc: true };
+  if (parts.length > 1 && is(parts.at(-1))) return { args: parts.slice(0, -1).join(' '), doc: true };
+  return { args: String(args || ''), doc: false };
+}
+
+// Nombre de archivo seguro: sin caracteres que Windows/Android no aceptan
+function safeName(s) {
+  return String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'archivo';
+}
+
+// Convierte un video/foto/audio de Baileys en documento (llega sin comprimir y con su nombre).
+// Lo demás (texto, stickers, encuestas...) no cambia.
+function asDocument(content, base) {
+  const name = safeName(base);
+  if (content.video) {
+    return { document: content.video, mimetype: content.mimetype || 'video/mp4', fileName: `${name}.mp4`, caption: content.caption };
+  }
+  if (content.image) {
+    const mimetype = content.mimetype || 'image/jpeg';
+    return { document: content.image, mimetype, fileName: `${name}.${mimetype === 'image/png' ? 'png' : 'jpg'}`, caption: content.caption };
+  }
+  if (content.audio) {
+    const ogg = /ogg|opus/.test(String(content.mimetype || ''));
+    return { document: content.audio, mimetype: ogg ? 'audio/ogg' : 'audio/mpeg', fileName: `${name}.${ogg ? 'ogg' : 'mp3'}` };
+  }
+  return content;
+}
+
+module.exports = { unwrap, getText, quotedText, findMedia, docFlag, asDocument, safeName };

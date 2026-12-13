@@ -10,7 +10,10 @@
 //   ctx.reply(txt)  → responde con texto            ctx.react('✅') → reacciona al mensaje
 //   ctx.send({...}) → manda cualquier mensaje de Baileys (video, sticker, documento...)
 //   ctx.download(m) → descarga el medio de un mensaje (devuelve un Buffer)
-//   ctx.tracked(fn) → envuelve trabajos largos para que el bot no se reinicie a la mitad
+//   ctx.tracked(fn) → trabajos largos: van a la fila (máx MAX_PARALLEL_JOBS a la vez, avisa el puesto)
+//                     y el bot no se reinicia a la mitad
+//   ctx.asDocument  → true si escribieron "doc" (solo con files: true); ctx.send ya manda video/foto/audio
+//                     como documento. ctx.docName = 'nombre' elige el nombre del archivo
 //   ctx.config      → ajustes de config.js          ctx.jid / ctx.msg / ctx.m → el chat y el mensaje
 module.exports = {
   name: 'hola',
