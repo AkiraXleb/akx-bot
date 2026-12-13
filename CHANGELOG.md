@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.3.2
+- 🔑 Ya no pide el número al iniciar si la sesión se vinculó con QR; en segundo plano nunca se queda esperando que escribas
+
 ## 1.3.1
 - 🪟 Windows: el bot en segundo plano ya no abre ventanas de consola (que al cerrarlas se volvían a abrir)
 

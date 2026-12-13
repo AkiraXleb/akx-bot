@@ -109,7 +109,16 @@ async function startBot() {
 
   // Se pregunta ANTES de conectar, para no perder el primer aviso de WhatsApp
   let pairNumber = null;
-  if (!state.creds.registered && !pairingRequested && !useQr) {
+  // ¿Ya hay sesión? "registered" solo queda en true al vincular con código; al vincular con QR
+  // queda en false aunque la sesión sea válida, por eso también se mira "me" (la cuenta ya vinculada).
+  const loggedIn = Boolean(state.creds.registered || state.creds.me?.id);
+  // En segundo plano (pm2, sin consola) nadie puede escribir el número: se usa BOT_NUMBER o el QR en los logs
+  const interactive = Boolean(process.stdin.isTTY);
+  if (!loggedIn && !pairingRequested && !useQr && !interactive && !process.env.BOT_NUMBER && !savedNumber) {
+    console.log('⚠️ El bot no está vinculado y está corriendo en segundo plano. Ciérralo (detener.bat) y abre vincular.bat.');
+    useQr = true;
+  }
+  if (!loggedIn && !pairingRequested && !useQr) {
     pairNumber = savedNumber || (process.env.BOT_NUMBER || await ask(
       '\n📱 Número del WhatsApp del bot con código de país (ej: 56912345678)\n   (deja vacío para usar QR): '
     )).replace(/\D/g, '');
