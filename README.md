@@ -22,6 +22,8 @@ Hecho por **AkiraXleb** con **Claude**.
 - 📥 Descarga de **TikTok, YouTube, Instagram y X** (video o solo audio MP3), o lo convierte directo en sticker
 - 🌐 **Español e inglés**: cada chat elige su idioma con `.lang`
 - 🧭 Menú por categorías con ejemplos, y sugerencias si te equivocas al escribir un comando
+- ✨ Efectos de sticker: velocidad, reversa, boomerang, blanco y negro, redondo; memes con texto (`.meme`) y stickers de texto (`.ttp` / `.attp` 🌈)
+- 🎙️ Efectos de voz (`.efecto ardilla`, `robot`, `eco`...), juegos (`.dado`, `.ppt`, `.bola`), encuestas, recordatorios, calculadora, clima y cambio de moneda
 - 🖼️ Fotos a sticker, sticker a foto (`.img`), audio de videos y stickers (`.mp3`), códigos QR (`.qr`) y `.ping`
 - 📱 Corre en Android sin PC (Termux)
 - 🔒 Solo funciona en chats privados y solo donde lo actives con `.akx on`
@@ -42,11 +44,13 @@ tú:   .tt <link> s hd                   → TikTok directo a sticker
 tú:   .lang en                          → now in English
 ```
 
-| 🎬 Stickers | 📥 Descargas | ✨ Extras |
-|---|---|---|
-| `.s` video o foto | `.yt` YouTube | `.mp3` audio de un video |
-| `.img` sticker → foto | `.tt` TikTok | `.qr` código QR |
-| nombre y autor propios | `.ig` Instagram · `.x` X | `.lang` idioma · `.ping` estado |
+| 🎬 Stickers | 📥 Descargas | 🎧 Audio | 🎮 Diversión | 🧰 Herramientas |
+|---|---|---|---|---|
+| `.s` video o foto | `.yt` YouTube | `.mp3` | `.dado` `.moneda` | `.recuerda 30m ...` |
+| `.s rapido` `reversa` `boomerang` | `.tt` TikTok | `.efecto robot` | `.elige a \| b` | `.clima Santiago` |
+| `.s byn` `circulo` `izq` | `.ig` Instagram | `.ardilla` `.eco` | `.bola` `.ppt` | `.cambio 100 usd clp` |
+| `.meme arriba \| abajo` | `.x` X | | `.encuesta` | `.calc` `.qr` |
+| `.ttp` `.attp` `.img` | `.dl` cualquiera | | `.stats` 🏆 | `.lang` `.ping` |
 
 ---
 
@@ -137,6 +141,31 @@ Manda un video o una foto y en el comentario escribe `.s` (o responde a uno con 
 Quien recibe el sticker lo toca para escuchar el sonido. Necesita una versión de WhatsApp que ya tenga los stickers con sonido; si no, le llega como sticker normal.
 
 **Tip:** mientras más corto el clip, más FPS. WhatsApp limita el peso de los stickers animados a ~500 KB.
+
+### ✨ Efectos, memes y texto
+
+| Comando | Qué hace |
+|---|---|
+| `.s rapido` · `.s lento` | Cambia la velocidad (también `2x`, `1.5x`, `0.5x`) |
+| `.s reversa` · `.s boomerang` | Al revés · ida y vuelta (el sonido también) |
+| `.s byn` · `.s circulo` | Blanco y negro · sticker redondo |
+| `.meme Cuando el profe \| dice que no hay prueba` | Texto arriba y abajo sobre una foto o video |
+| `.ttp Hola` · `.attp Hola` | Sticker de texto · con colores que cambian 🌈 |
+
+### 🎙️ Audio, juegos y herramientas
+
+| Comando | Qué hace |
+|---|---|
+| `.efecto ardilla` (respondiendo a un audio o video) | Nota de voz con efecto: ardilla, grave, robot, eco, reversa, rapido, lento, radio, estadio. Atajos: `.ardilla` `.robot` `.grave` `.eco` |
+| `.dado` `.moneda` `.elige` `.bola` `.ppt` | Juegos rápidos |
+| `.encuesta ¿Qué comemos? \| Pizza \| Sushi` | Encuesta de WhatsApp |
+| `.recuerda 30m sacar la ropa` | Recordatorio (`m`, `h`, `d`; `.recuerda lista`, `.recuerda borrar 1`). Se guardan aunque reinicies el bot |
+| `.calc 15*4+20` | Calculadora |
+| `.clima Santiago` | Clima de hoy y 3 días más ([open-meteo](https://open-meteo.com), sin clave) |
+| `.cambio 100 usd clp` · `.dolar` | Cambio de moneda ([open.er-api.com](https://open.er-api.com), sin clave) |
+| `.stats` | Tus stickers y descargas, con nivel 🏆 |
+
+Para un comando nuevo con varios subcomandos en un mismo archivo, mira `commands/juegos.js`: `module.exports` puede ser una lista.
 
 ### 🧰 Más herramientas
 

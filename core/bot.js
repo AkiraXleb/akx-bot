@@ -8,6 +8,8 @@ const config = require('../config');
 const chats = require('./chats');
 const jobs = require('./jobs');
 const ratelimit = require('./ratelimit');
+const stats = require('./stats');
+const reminders = require('./reminders');
 const { unwrap, getText } = require('./messages');
 const { loadCommands, buildHelp, suggest } = require('./commands');
 const { makeT, lookup } = require('./i18n');
@@ -69,6 +71,7 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
       download: (target) =>
         baileys.downloadMediaMessage(target, 'buffer', {}, { logger: log, reuploadRequest: sock.updateMediaMessage }),
       tracked: jobs.tracked,
+      stats,
     };
 
     // Ayuda de cada comando: ".s ayuda" / ".s help"
@@ -97,6 +100,7 @@ let pairingRequested = false;
 let useQr = false;
 let savedNumber = '';
 let handler;
+let currentSock = null;
 
 async function startBot() {
   const baileys = await loadBaileys();
@@ -148,6 +152,11 @@ async function startBot() {
     if (qr && !pairingRequested) {
       console.log('\nEscanea este QR en WhatsApp > Dispositivos vinculados > Vincular dispositivo:\n');
       qrcode.generate(qr, { small: true });
+    }
+    if (connection === 'open') {
+      currentSock = sock;
+      // Los recordatorios guardan el texto ya listo en el idioma del chat
+      reminders.start(() => currentSock, (r) => r.text);
     }
     if (connection === 'open') console.log('✅ Bot conectado. En un chat privado escribe ".akx on" para activarlo.');
     if (connection === 'close') {

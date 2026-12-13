@@ -459,7 +459,7 @@ test('AKX_ALLOWED: solo los números de la lista pueden activar el bot', async (
 test('el repo no contiene datos personales (números, correos)', () => {
   const files = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: path.join(__dirname, '..'), encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
   for (const f of files) {
-    if (/package-lock|\.png$/.test(f)) continue;
+    if (/package-lock|\.(png|ttf|webp)$/.test(f)) continue;
     const body = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     assert.doesNotMatch(body, /[\w.+-]+@(gmail|hotmail|outlook|yahoo|icloud)\./i, `correo en ${f}`);
     for (const n of body.match(/\b\d{10,13}\b/g) || []) {
@@ -511,4 +511,148 @@ test('el recorte de verdad se queda con el lado pedido', { skip: !FF && 'no hay 
   const right = await centerPixel({ px: 1, py: 0.5 });
   assert.ok(left[0] > 200 && left[2] < 60, `izq debería ser rojo: ${left}`);
   assert.ok(right[2] > 200 && right[0] < 60, `der debería ser azul: ${right}`);
+});
+
+// ---------- v1.3: efectos, meme, texto, voz, juegos, herramientas ----------
+
+test('.s con efectos (rapido, reversa, boomerang, byn, circulo) manda sticker con sonido', { skip: !FF && 'no hay ffmpeg' }, async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.s rapido reversa 0-2', { video: true });
+  await t.say('.s boomerang byn circulo 0-2', { video: true });
+  assert.equal(t.relayed.length, 2);
+  for (const r of t.relayed) assert.ok(r.message.stickerMessage.audioMessage);
+});
+
+test('.meme sobre un video y .ttp / .attp', { skip: !FF && 'no hay ffmpeg' }, async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.meme', { video: true });
+  assert.match(t.texts().at(-1), /Falta el texto/);
+  await t.say('.meme Cuando el profe | dice que no hay prueba', { video: true });
+  assert.equal(t.relayed.length, 1);
+  await t.say('.ttp Hola a todos');
+  await t.say('.attp Feliz cumple');
+  assert.equal(t.sent.filter((s) => s.content.sticker).length, 2);
+  await t.say('.ttp');
+  assert.match(t.texts().at(-1), /Escribe el texto/);
+});
+
+test('.efecto y sus atajos devuelven una nota de voz', { skip: !FF && 'no hay ffmpeg' }, async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.efecto robot', { video: true });
+  await t.say('.ardilla', { video: true });
+  const notes = t.sent.filter((s) => s.content.audio && s.content.ptt);
+  assert.equal(notes.length, 2);
+  await t.say('.efecto', { video: true });
+  assert.match(t.texts().at(-1), /Qué efecto/);
+  await t.say('.efecto robot');
+  assert.match(t.texts().at(-1), /Responde a una/);
+});
+
+test('juegos: .dado .moneda .elige .bola .ppt', async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.dado'); assert.match(t.texts().at(-1), /Salió: \*[1-6]\*/);
+  await t.say('.dado 20'); assert.match(t.texts().at(-1), /Salió: \*\d+\*/);
+  await t.say('.moneda'); assert.match(t.texts().at(-1), /Cara|Sello/);
+  await t.say('.elige pizza | sushi'); assert.match(t.texts().at(-1), /pizza|sushi/);
+  await t.say('.elige dormir o estudiar'); assert.match(t.texts().at(-1), /dormir|estudiar/);
+  await t.say('.bola ¿apruebo?'); assert.match(t.texts().at(-1), /🎱/);
+  await t.say('.ppt piedra'); assert.match(t.texts().at(-1), /Ganaste|Gané|Empate/);
+  await t.say('.ppt banana'); assert.match(t.texts().at(-1), /piedra, papel o tijera/i);
+});
+
+test('.encuesta manda una encuesta de WhatsApp', async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.encuesta ¿Qué comemos? | Pizza | Sushi');
+  const poll = t.sent.find((s) => s.content.poll);
+  assert.deepEqual(poll.content.poll, { name: '¿Qué comemos?', values: ['Pizza', 'Sushi'], selectableCount: 1 });
+  await t.say('.encuesta solo pregunta');
+  assert.match(t.texts().at(-1), /opciones/);
+});
+
+test('.calc calcula sin eval y rechaza cosas raras', async () => {
+  const { calculate } = require('../commands/calc');
+  assert.equal(calculate('2+2*3'), 8);
+  assert.equal(calculate('(100-15)/5'), 17);
+  assert.equal(calculate('2^10'), 1024);
+  assert.equal(calculate('-3+5'), 2);
+  assert.equal(calculate('10 x 3'), 30);
+  assert.equal(calculate('7,5*2'), 15);
+  assert.equal(calculate('1/0'), null);
+  assert.equal(calculate('process.exit()'), null);
+  assert.equal(calculate('2+'), null);
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.calc 15*4+20');
+  assert.match(t.texts().at(-1), /= \*80\*/);
+});
+
+test('.recuerda guarda, lista, borra y el aviso sale en el idioma del chat', async () => {
+  const reminders = require('../core/reminders');
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.recuerda 30m sacar la ropa');
+  assert.match(t.texts().at(-1), /te aviso en \*30 min\*/);
+  await t.say('.recuerda lista');
+  assert.match(t.texts().at(-1), /1\. _sacar la ropa_/);
+  const mine = reminders.ofChat(PRIVATE);
+  assert.match(mine[0].text, /Recordatorio:\* sacar la ropa/);
+  await t.say('.recuerda borrar 1');
+  assert.match(t.texts().at(-1), /Borrado/);
+  await t.say('.recuerda mañana algo');
+  assert.match(t.texts().at(-1), /Recordatorios ⏰/);
+  assert.equal(reminders.ofChat(PRIVATE).length, 0);
+});
+
+test('.clima y .cambio con internet simulado', async () => {
+  const realFetch = global.fetch;
+  global.fetch = async (url) => {
+    const json = (o) => ({ ok: true, json: async () => o });
+    if (url.includes('geocoding')) return json({ results: [{ name: 'Santiago', admin1: 'Región Metropolitana', country: 'Chile', latitude: -33.4, longitude: -70.6 }] });
+    if (url.includes('forecast')) return json({
+      current: { temperature_2m: 28.4, apparent_temperature: 27, relative_humidity_2m: 30, wind_speed_10m: 12, weather_code: 0 },
+      daily: { time: ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16'], weather_code: [0, 2, 61, 3], temperature_2m_max: [30, 29, 22, 25], temperature_2m_min: [14, 13, 11, 12], precipitation_probability_max: [0, 5, 70, 10] },
+    });
+    if (url.includes('er-api')) return json({ result: 'success', rates: { USD: 1, CLP: 950, EUR: 0.9 } });
+    throw new Error('url inesperada ' + url);
+  };
+  try {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.clima Santiago');
+    assert.match(t.texts().at(-1), /Santiago[\s\S]*28°C[\s\S]*Lluvia/);
+    await t.say('.cambio 100 usd clp');
+    assert.match(t.texts().at(-1), /100 USD = \*95\.000 CLP\*/);
+    await t.say('.dolar');
+    assert.match(t.texts().at(-1), /1 USD = \*950 CLP\*/);
+    await t.say('.cambio 10 xyz clp');
+    assert.match(t.texts().at(-1), /No conozco la moneda "XYZ"/);
+    global.fetch = async () => { throw new Error('sin red'); };
+    await t.say('.clima Lima');
+    assert.match(t.texts().at(-1), /No pude consultar/);
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
+test('.stats responde aunque no haya datos; .menu tiene todas las categorías', async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.stats');
+  assert.match(t.texts().at(-1), /Stickers: \*\d+\*/);
+  await t.say('.menu');
+  const m = t.texts().at(-1);
+  for (const c of ['STICKERS', 'DESCARGAS', 'AUDIO', 'DIVERSIÓN', 'HERRAMIENTAS', 'BOT']) assert.match(m, new RegExp(c));
+});
+
+test('todos los comandos tienen resumen en español e inglés', () => {
+  const { list } = loadCommands();
+  for (const c of list) {
+    assert.ok(c.i18n?.es?.summary, `.${c.name} sin resumen en español`);
+    assert.ok(c.i18n?.en?.summary, `.${c.name} sin resumen en inglés`);
+  }
 });

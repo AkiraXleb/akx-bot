@@ -5,7 +5,7 @@ const { toMp3 } = require('../lib/converter');
 module.exports = {
   name: 'mp3',
   aliases: ['audio'],
-  category: 'sticker',
+  category: 'audio',
   heavy: true,
   i18n: {
     es: {

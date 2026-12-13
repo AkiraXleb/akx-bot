@@ -30,13 +30,21 @@ El sticker es cuadrado, así que si el video es ancho o alto se recorta. Dile cu
 • *.s x30* → punto exacto: 30% desde la izquierda _(0 a 100)_
 • *.s fit* → sin recortar nada (se ve el video entero con bordes)
 
+*Efectos* ✨
+• *.s rapido* / *.s lento* → cambia la velocidad
+• *.s reversa* → al revés ⏪
+• *.s boomerang* → ida y vuelta 🔁
+• *.s byn* → blanco y negro
+• *.s circulo* → sticker redondo ⭕
+• ¿Con texto? usa *.meme* 😂
+
 *Más opciones*
 • *.s hd* → más fluido _(pesa más; puede no verse en algunos celulares)_
 • *.s mudo* → sin sonido
 • *.s mp4* → además te mando el video cuadrado
 
 Se pueden juntar, el nombre va siempre al final:
-• *.s izq 2-6 hd Mi gato*
+• *.s izq 2-6 rapido circulo Mi gato*
 
 💡 También con links: *.tt <link> s*, *.yt <link> s*`,
     },
@@ -64,13 +72,21 @@ Stickers are square, so wide or tall videos get cropped. Tell me which part you 
 • *.s x30* → exact point: 30% from the left _(0 to 100)_
 • *.s fit* → no cropping (whole video with borders)
 
+*Effects* ✨
+• *.s fast* / *.s slow* → changes the speed
+• *.s reverse* → backwards ⏪
+• *.s boomerang* → back and forth 🔁
+• *.s bw* → black and white
+• *.s circle* → round sticker ⭕
+• With text? use *.meme* 😂
+
 *More options*
 • *.s hd* → smoother _(heavier; may not play on some phones)_
 • *.s mute* → no sound
 • *.s mp4* → also sends you the square video
 
 You can combine them, the name always goes last:
-• *.s left 2-6 hd My cat*
+• *.s left 2-6 fast circle My cat*
 
 💡 Works with links too: *.tt <link> s*, *.yt <link> s*`,
     },

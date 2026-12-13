@@ -1,5 +1,13 @@
 # Cambios / Changelog
 
+## 1.3.0
+- ✨ Efectos de sticker: `rapido`/`lento`/`2x`, `reversa`, `boomerang`, `byn`, `circulo`
+- 😂 `.meme` (texto arriba/abajo en foto o video) y `.ttp` / `.attp` (stickers de texto)
+- 🎙️ `.efecto` con 9 efectos de voz y atajos (`.ardilla`, `.robot`, `.grave`, `.eco`)
+- 🎮 `.dado`, `.moneda`, `.elige`, `.bola`, `.ppt`, `.encuesta`
+- 🧰 `.recuerda`, `.calc`, `.clima`, `.cambio` / `.dolar`, `.stats` con niveles
+- 📖 Menú más corto, por categorías (Stickers, Descargas, Audio, Diversión, Herramientas, Bot)
+
 ## 1.2.0
 - ✂️ **Elegir qué parte del video se queda** al recortar a cuadrado: `.s izq`, `.s der`, `.s arriba`, `.s abajo`, `.s x30`, `.s y70`
 - 📖 Ayudas y menú reescritos para quien nunca usó el bot: guía "Empieza aquí" y pasos numerados en cada comando

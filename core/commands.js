@@ -21,8 +21,9 @@ function loadCommands(dir = path.join(__dirname, '..', 'commands')) {
   const list = [];
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && !f.startsWith('_')).sort();
   for (const f of files) {
-    try {
-      const c = require(path.join(dir, f));
+    // un archivo puede traer un comando o una lista de comandos
+    const mods = (() => { try { const x = require(path.join(dir, f)); return Array.isArray(x) ? x : [x]; } catch (e) { console.error(`⚠️ No pude cargar commands/${f}: ${e.message}`); return []; } })();
+    for (const c of mods) try {
       if (!c || typeof c.name !== 'string' || typeof c.run !== 'function') throw new Error('le falta "name" o "run"');
       const names = [c.name, ...(c.aliases || [])].map((n) => n.toLowerCase());
       for (const n of names) {
@@ -37,7 +38,7 @@ function loadCommands(dir = path.join(__dirname, '..', 'commands')) {
   return { map, list };
 }
 
-const CATEGORIES = ['bot', 'sticker', 'download', 'other'];
+const CATEGORIES = ['sticker', 'download', 'audio', 'fun', 'other', 'bot'];
 
 // Menú agrupado por categorías, en el idioma del chat
 function buildHelp(list, lang, config) {
@@ -46,10 +47,7 @@ function buildHelp(list, lang, config) {
   for (const cat of CATEGORIES) {
     const cmds = list.filter((c) => (c.category || 'other') === cat && lookup(c, lang, 'summary'));
     if (!cmds.length) continue;
-    const lines = cmds.map((c) => {
-      const ex = lookup(c, lang, 'example');
-      return `• *.${c.name}* — ${lookup(c, lang, 'summary')}` + (ex ? `\n   _${t('menu.example')} ${ex}_` : '');
-    });
+    const lines = cmds.map((c) => `• *.${c.name}* — ${lookup(c, lang, 'summary')}`);
     blocks.push(`${t(`cat.${cat}`)}\n${lines.join('\n')}`);
   }
   return `${t('menu.title')}\n${t('menu.subtitle')}\n\n${t('menu.quick')}\n\n${blocks.join('\n\n')}\n\n${t('menu.footer')}`;
