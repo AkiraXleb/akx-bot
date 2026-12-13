@@ -1509,3 +1509,15 @@ test('la IA conoce .attp y sus estilos y puede pedirlo', { skip: !CAN_TEXT && 'f
     assert.equal(t.sent.filter((s) => s.content.sticker).length, 1);
   });
 });
+
+test('.attp: ningún estilo usa un tamaño de letra animado (hace caer al ffmpeg 8.0 de Ubuntu)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'akxstyle-'));
+  try {
+    for (const id of textsticker.STYLE_IDS) {
+      const { graph } = textsticker._build[id](dir, 'Hola a todos', 12, new Set(['gblur', 'rotate', 'split', 'lut']));
+      assert.doesNotMatch(graph, /fontsize='/, id);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

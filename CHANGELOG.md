@@ -1,5 +1,9 @@
 # Cambios / Changelog
 
+## 1.6.3
+- 🐛 `.attp latido` fallaba en el ffmpeg 8.0 de Ubuntu: el tamaño de letra animado lo hacía caerse (segfault) y salía el estilo arcoíris. Ahora usa varios tamaños fijos que se van turnando; probado también con ffmpeg 8.0.1 (apt) y 8.1 de Linux
+- 🩺 Si un estilo falla en un ffmpeg, queda anotado en el registro (antes se cambiaba al estilo simple sin avisar)
+
 ## 1.6.2
 - ✨ **`.attp` con 10 estilos** (`.attp <estilo> <texto>`, sin estilo = arcoíris como antes): `escribir` ⌨️, `tambalear` 〰️, `neon` 💡, `arcoiris` 🌈, `latido` 💓, `rebote` 🏀, `temblor` 📳, `glitch` 📺, `fuego` 🔥 y `aparecer` 🌫️ (también en inglés: `type`, `wobble`, `pulse`, `fire`, `fade`…). Todo con ffmpeg (`lib/textsticker.js`)
 - 🎨 `.estilos` (o `.attp estilos`) manda una muestra de cada estilo con su nombre

@@ -30,6 +30,7 @@ Corre en Windows (pm2, archivos de `windows/`) y en Android (Termux). El dueño 
 - `lib/textsticker.js` `.ttp` y `.attp` con estilos (`STYLES` + `BUILD`: un `-filter_complex` por estilo sobre un lienzo transparente).
   Prueba varias calidades hasta quedar bajo 500 KB y marca los fotogramas "sin mezcla" (`replaceFrames`): el WebP animado de ffmpeg
   mezcla cada fotograma con el anterior y deja estelas cuando el texto se mueve. Si falta un filtro o el estilo falla → arcoíris/aparecer.
+  **Nunca `fontsize` con expresión** en drawtext: el ffmpeg 8.0 de Ubuntu (el de CI) se cae (segfault). Para animar el tamaño: varios tamaños fijos con `enable`.
 - `lib/downloader.js` yt-dlp (TikTok/YouTube/Instagram/X) · `lib/download-command.js` fábrica de comandos de descarga
 - `commands/*.js` un archivo por comando (o una lista: ver `commands/juegos.js`); plantilla en `commands/_plantilla.js.txt`
 
