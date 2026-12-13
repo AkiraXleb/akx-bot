@@ -1,5 +1,10 @@
 # Cambios / Changelog
 
+## 1.3.3
+- 🖼️ Fotos: `.meme`, `byn`, `circulo` e `izq/der` ahora funcionan también con fotos (antes solo se usaba el recorte)
+- ⭕ `circulo` hecho con una máscara PNG: funciona en cualquier ffmpeg, también en Windows
+- ▶️ YouTube: yt-dlp usa Node como motor de JavaScript (YouTube lo exige desde yt-dlp 2025.11)
+
 ## 1.3.2
 - 🔑 Ya no pide el número al iniciar si la sesión se vinculó con QR; en segundo plano nunca se queda esperando que escribas
 

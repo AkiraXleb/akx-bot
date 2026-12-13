@@ -117,8 +117,8 @@ async function updateYtDlp(findYtDlp) {
     }
   }
   const py = usesPython ? found.cmd : (pythonOf(found.cmd) || (process.platform === 'win32' ? 'python' : 'python3'));
-  // Con curl-cffi para poder hacerse pasar por Chrome (TikTok bloquea sin eso); si no se puede, solo yt-dlp
-  let pip = await run(py, ['-m', 'pip', 'install', '-U', 'yt-dlp[default,curl-cffi]'], { timeoutMs: 300000 });
+  // Con curl-cffi (TikTok bloquea sin eso) y yt-dlp-ejs (YouTube lo necesita); si no se puede, solo yt-dlp
+  let pip = await run(py, ['-m', 'pip', 'install', '-U', 'yt-dlp[default,curl-cffi]', 'yt-dlp-ejs'], { timeoutMs: 300000 });
   if (pip.code !== 0) pip = await run(py, ['-m', 'pip', 'install', '-U', 'yt-dlp'], { timeoutMs: 300000 });
   if (pip.code !== 0) return { updated: false, reason: 'no pude actualizar yt-dlp (actualízalo a mano)' };
   return { updated: /successfully installed/i.test(pip.out), reason: 'yt-dlp (pip)' };

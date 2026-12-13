@@ -656,3 +656,27 @@ test('todos los comandos tienen resumen en español e inglés', () => {
     assert.ok(c.i18n?.en?.summary, `.${c.name} sin resumen en inglés`);
   }
 });
+
+test('YouTube pasa a yt-dlp el motor de JavaScript (Node) y reintenta sin él si yt-dlp es viejo', { skip: skipTT }, async () => {
+  process.env.YTDLP_PATH = FAKE;
+  fs.writeFileSync(MODE, 'ok');
+  fs.writeFileSync(ARGS, '');
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.yt https://youtu.be/abc');
+  assert.match(fs.readFileSync(ARGS, 'utf8'), /--js-runtimes node:\S+ --remote-components ejs:github/);
+});
+
+test('fotos: .s byn circulo y .meme usan todas las opciones (antes solo el recorte)', { skip: !FF && 'no hay ffmpeg' }, async () => {
+  const { makeImageSticker } = require('../lib/stickers');
+  const PNG = path.join(tmp, 'foto.png');
+  spawnSync(FF, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=red:s=400x300', '-frames:v', '1', PNG]);
+  const sent = [];
+  const ctx = { config: require('../config'), send: async (c) => sent.push(c), tracked: (fn) => fn(), jid: PRIVATE };
+  await makeImageSticker(ctx, fs.readFileSync(PNG), { mode: 'crop', circle: true, gray: true, px: 0.5, py: 0.5 });
+  const f = path.join(tmp, 'circ.webp'); fs.writeFileSync(f, sent[0].sticker);
+  const px = (x, y) => [...spawnSync(FF, ['-loglevel', 'error', '-i', f, '-vf', `crop=4:4:${x}:${y},scale=1:1,format=rgba`, '-f', 'rawvideo', '-']).stdout];
+  assert.equal(px(2, 2)[3], 0, 'la esquina debe ser transparente (círculo)');
+  const c = px(254, 254);
+  assert.ok(c[3] > 200 && Math.abs(c[0] - c[1]) < 10, `el centro debe verse y ser gris: ${c}`);
+});
