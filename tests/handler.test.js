@@ -45,9 +45,9 @@ async function setup(extra = {}) {
   const sent = [];
   const relayed = [];
   const sock = {
-    user: { id: '999:1@s.whatsapp.net' },
-    sendMessage: async (jid, content, opts) => { sent.push({ jid, content, opts }); return { key: { remoteJid: jid, id: 'S' + sent.length } }; },
-    relayMessage: async (jid, message) => { relayed.push({ jid, message }); },
+    user: { id: '999:1@s.whatsapp.net', lid: '777:1@lid' },
+    sendMessage: async (jid, content, opts) => { sent.push({ jid, content, opts }); return { key: { remoteJid: jid, id: opts?.messageId || 'S' + sent.length } }; },
+    relayMessage: async (jid, message, opts) => { relayed.push({ jid, message, opts }); },
     waUploadToServer: async () => ({ mediaUrl: 'https://mmg.whatsapp.net/x', directPath: '/x' }),
   };
   const store = memoryChats();
@@ -848,12 +848,13 @@ test('fila de trabajos en el chat: "puesto 1" y luego edita el mismo mensaje a "
     const p = t.say('.trabajo');
     await tick();
     assert.match(t.texts().at(-1), /en la fila: puesto \*1\*/);
-    const notice = t.sent.length; // id del aviso: 'S' + su número
+    const noticeId = t.sent.at(-1).opts.messageId; // el bot elige el id antes de enviar
     release();
     await Promise.all([busy, p]);
     const edit = t.sent.find((s) => s.content.edit);
     assert.ok(edit, 'debe editar el aviso');
-    assert.equal(edit.content.edit.id, 'S' + notice);
+    assert.ok(noticeId);
+    assert.equal(edit.content.edit.id, noticeId);
     assert.match(edit.content.text, /Tu turno/);
     assert.equal(t.texts().at(-1), 'listo');
   } finally { jobs.setLimit(require('../config').MAX_PARALLEL_JOBS); }
@@ -902,4 +903,101 @@ test('.doctor revisa el equipo y responde en el idioma del chat', async () => {
   await t.say('.lang en');
   await t.say('.check');
   assert.match(t.texts().at(-1), /Bot check-up[\s\S]*Free memory/);
+});
+
+// ---------- chat contigo mismo, comentario "." y el bot no se responde a sí mismo ----------
+const SELF = '999@s.whatsapp.net';     // el número del bot (sock.user.id sin ":1")
+const SELF_LID = '777@lid';            // su @lid
+
+test('chat contigo mismo: tus archivos (fromMe) sí abren el menú y el número elige', async () => {
+  const t = await setup();
+  await t.say('.akx on', { jid: SELF, fromMe: true });
+  await t.raw({ videoMessage: { fileLength: 1000 } }, { remoteJid: SELF, fromMe: true });
+  assert.match(t.texts().at(-1), /Qué quieres hacer/);
+  assert.equal(t.sent.at(-1).jid, SELF);
+  // también si WhatsApp usa el @lid del bot para ese chat
+  t.store.enable(SELF_LID);
+  await t.raw({ imageMessage: {} }, { remoteJid: SELF_LID, fromMe: true });
+  assert.match(t.texts().at(-1), /Qué quieres hacer/);
+  if (!FF) return;
+  await t.say('4', { jid: SELF, fromMe: true }); // 4 = solo el audio del video
+  assert.ok(t.sent.some((s) => s.content.audio && s.jid === SELF), 'debe mandar el MP3 en tu chat');
+});
+
+test('archivo que tú mandas a otro contacto: no abre el menú ni elige con números', async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  const n = t.sent.length;
+  await t.raw({ videoMessage: { fileLength: 1000 } }, { fromMe: true });
+  await t.raw({ videoMessage: { caption: '.' } }, { fromMe: true });
+  await t.say('1', { fromMe: true });
+  assert.equal(t.sent.length, n);
+  // si el contacto manda un archivo y tú escribes "1", tampoco eliges por él
+  await t.raw({ videoMessage: { fileLength: 1000 } });
+  const m = t.sent.length;
+  await t.say('1', { fromMe: true });
+  assert.equal(t.sent.length, m);
+});
+
+test('un archivo con comentario "." o un texto que no es comando abre el menú', async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  for (const caption of ['.', '. ', 'mira', '.noexiste']) {
+    const n = t.sent.length;
+    await t.raw({ videoMessage: { caption, fileLength: 1000 } });
+    assert.equal(t.sent.length, n + 1, `comentario ${JSON.stringify(caption)}`);
+    assert.match(t.texts().at(-1), /Qué quieres hacer/);
+  }
+  // un comando que sí existe se ejecuta como siempre (no abre el menú)
+  await t.raw({ videoMessage: { caption: '.s ayuda' } });
+  assert.match(t.texts().at(-1), /Hacer un sticker/);
+  // sin archivo, "." sigue sin hacer nada y ".sx" sigue sugiriendo
+  const n = t.sent.length;
+  await t.say('.');
+  assert.equal(t.sent.length, n);
+});
+
+test('el bot no reacciona a sus propias respuestas (también son fromMe)', async () => {
+  const t = await setup();
+  await t.say('.akx on', { jid: SELF, fromMe: true });
+  await t.raw({ videoMessage: {} }, { remoteJid: SELF, fromMe: true });
+  const menu = t.sent.at(-1);
+  assert.ok(menu.opts.messageId, 'el bot elige el id antes de enviar');
+  const n = t.sent.length;
+  // WhatsApp le devuelve al bot lo que él mismo mandó: el menú, un video, un "1" o un comando
+  const echo = (message) => t.raw(message, { remoteJid: SELF, fromMe: true, id: t.sent[n - 1].opts.messageId });
+  await echo({ conversation: menu.content.text });
+  await echo({ videoMessage: { caption: '.' } });
+  await echo({ conversation: '1' });
+  await echo({ conversation: '.ping' });
+  assert.equal(t.sent.length, n);
+  // un sticker con sonido mandado por relayMessage también queda anotado
+  if (!FF) return;
+  await t.say('.s', { jid: SELF, video: true, fromMe: true });
+  const relayed = t.relayed.at(-1);
+  assert.ok(relayed?.opts?.messageId, 'sticker con sonido, con id elegido antes de enviar');
+  const before = t.sent.length;
+  await t.raw({ stickerMessage: { isAnimated: true, audioMessage: {} } }, { remoteJid: SELF, fromMe: true, id: relayed.opts.messageId });
+  assert.equal(t.sent.length, before, 'el eco del sticker no abre el menú');
+});
+
+test('chats que acepta una extensión (accepts/gate): sin menú por archivo; los comandos con punto siguen', async () => {
+  const OTHER = OTHER_CHAT;
+  const ext = {
+    accepts: (jid) => jid === OTHER,
+    gate: ({ senders, msg }) => ({ allow: true, isOwner: Boolean(msg.key.fromMe) || senders.includes('56955555555@s.whatsapp.net') }),
+    isOwner: (senders, fromMe) => fromMe,
+  };
+  const t = await setup({ ext });
+  t.store.enable(OTHER);
+  const from = { remoteJid: OTHER, participant: '56911111111@s.whatsapp.net' };
+  await t.raw({ videoMessage: { fileLength: 1000 } }, from);
+  await t.raw({ videoMessage: { caption: '.' } }, from);
+  await t.raw({ imageMessage: {} }, { remoteJid: OTHER, participant: '1@lid', fromMe: true });
+  await t.raw({ conversation: '1' }, from);
+  assert.equal(t.sent.length, 0, 'en esos chats no hay menú por archivo');
+  await t.raw({ conversation: '.dado' }, from);
+  assert.match(t.texts().at(-1), /🎲/);
+  await t.raw({ conversation: '.ping' }, { remoteJid: OTHER, participant: '1@lid', fromMe: true });
+  assert.match(t.texts().at(-1), /Pong/);
 });

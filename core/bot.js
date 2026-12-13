@@ -1,4 +1,5 @@
 // Conexión con WhatsApp y enrutador de mensajes → comandos
+const crypto = require('crypto');
 const path = require('path');
 const readline = require('readline');
 const pino = require('pino');
@@ -34,9 +35,13 @@ async function loadBaileys() {
 function createHandler({ baileys, commands = loadCommands(), chatStore = chats, log = logger, ext = extensions.load() }) {
   const langOf = (jid) => (chatStore.getLang && chatStore.getLang(jid)) || config.DEFAULT_LANG;
   jobs.setLimit(config.MAX_PARALLEL_JOBS);
+  const own = ownMessages(baileys);
 
-  return async function handle(sock, msg) {
+  return async function handle(rawSock, msg) {
     if (!msg.message) return;
+    // El bot nunca se responde a sí mismo: lo que él mandó también llega como "fromMe"
+    if (msg.key.fromMe && own.has(msg.key.id)) return;
+    const sock = own.wrap(rawSock); // todo lo que se mande desde aquí queda anotado como propio
     const jid = msg.key.remoteJid;
     // Solo chats privados. Una extensión privada (carpeta private/) puede aceptar otros chats con accepts(jid).
     let shared = false;
@@ -54,21 +59,26 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
     const text = getText(m);
     const lang = langOf(jid);
 
-    if (!text.startsWith('.')) {
-      // Sin comando: menú según el archivo (solo en privado, con el bot activo y si lo manda la otra persona;
-      // lo que tú mandas desde tu celular a tus contactos nunca abre el menú)
-      if (shared || !config.FILE_MENU || msg.key.fromMe || !chatStore.isActive(jid)) return;
+    // ¿Trae un comando que existe? Un archivo con "." o con un texto que no es comando se trata como sin comando.
+    const name = (text.match(/^\.(\S+)/) || [])[1];
+    const isCommand = Boolean(name && commands.map.has(name.toLowerCase()));
+
+    // Menú según el archivo: solo en chats privados con el bot activo, y solo si lo manda la otra persona
+    // o si es tu chat contigo mismo. Lo que tú mandas a tus contactos nunca abre el menú.
+    const menuOk = !shared && config.FILE_MENU && chatStore.isActive(jid) && (!msg.key.fromMe || isSelfChat(rawSock, msg));
+    if (!isCommand && menuOk) {
       // ¿Respondió con el número de una opción? → se ejecuta ese comando sobre el archivo del menú
-      const choice = filemenu.pick(jid, text);
+      const choice = text.startsWith('.') ? null : filemenu.pick(jid, text);
       if (choice) return dispatch(choice.msg, unwrap(choice.msg.message), choice.command);
       const media = filemenu.mediaOf(m);
-      if (!media) return;
-      const options = filemenu.optionsFor(media.type, media.node, commands.map);
-      if (!options.length) return;
-      filemenu.remember(jid, msg, options);
-      const t = makeT(null, lang, { bot: config.BOT_NAME });
-      return sock.sendMessage(jid, { text: filemenu.render(t, media.type, options) }, { quoted: msg });
+      const options = media ? filemenu.optionsFor(media.type, media.node, commands.map) : [];
+      if (options.length) {
+        filemenu.remember(jid, msg, options);
+        const t = makeT(null, lang, { bot: config.BOT_NAME });
+        return sock.sendMessage(jid, { text: filemenu.render(t, media.type, options) }, { quoted: msg });
+      }
     }
+    if (!text.startsWith('.')) return;
     return dispatch(msg, m, text);
 
     // Ejecuta ".comando argumentos" sobre msg (el mensaje que trae el archivo, si hay uno)
@@ -158,6 +168,39 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
       }
     }
   };
+}
+
+// "56912345678:12@s.whatsapp.net" → "56912345678@s.whatsapp.net" (sin el número de dispositivo)
+const bareJid = (j) => (j ? `${String(j).split('@')[0].split(':')[0]}@${String(j).split('@')[1] || ''}` : null);
+
+// ¿Es el chat del bot consigo mismo? (el número del bot o su @lid)
+function isSelfChat(sock, msg) {
+  const mine = [sock.user?.id, sock.user?.lid].map(bareJid).filter(Boolean);
+  return [msg.key.remoteJid, msg.key.remoteJidAlt].map(bareJid).some((j) => j && mine.includes(j));
+}
+
+// Mensajes que mandó el propio bot, para no responderse nunca a sí mismo.
+// El id se elige ANTES de enviar: Baileys avisa del mensaje propio antes de que sendMessage termine.
+function ownMessages(baileys) {
+  const ids = new Set();
+  const add = (id) => {
+    ids.add(id);
+    if (ids.size > 2000) ids.delete(ids.values().next().value); // solo los últimos
+    return id;
+  };
+  const newId = (sock) => (typeof baileys?.generateMessageIDV2 === 'function'
+    ? baileys.generateMessageIDV2(sock.user?.id)
+    : `3EB0${crypto.randomBytes(9).toString('hex').toUpperCase()}`);
+  const wrap = (sock) => {
+    const s = Object.create(sock);
+    s.sendMessage = (jid, content, opts = {}) => sock.sendMessage(jid, content, { ...opts, messageId: add(opts.messageId || newId(sock)) });
+    s.relayMessage = (jid, message, opts = {}) => {
+      if (opts.messageId) add(opts.messageId);
+      return sock.relayMessage(jid, message, opts);
+    };
+    return s;
+  };
+  return { has: (id) => Boolean(id) && ids.has(id), wrap };
 }
 
 function ask(q) {

@@ -1,5 +1,10 @@
 # Cambios / Changelog
 
+## 1.5.1
+- 🪞 **Chat contigo mismo:** si usas el bot en tu propio número, tus archivos en tu chat contigo mismo ya abren el menú "¿Qué quieres hacer?" y puedes elegir con el número. Lo que mandas a tus contactos sigue sin abrir el menú
+- 💬 Un archivo con el comentario "." (o un texto que no es un comando) también abre el menú
+- 🔁 El bot anota el id de todo lo que manda, para no responderse nunca a sí mismo
+
 ## 1.5.0
 - 🤔 **Menú según el archivo:** mandas un video, foto, audio o sticker sin comando y el bot pregunta "¿Qué quieres hacer?" (1. Sticker 2. Audio…); respondes con el número. Lo que tú mandas a tus contactos no lo activa; se apaga con `AKX_FILE_MENU=0`
 - ⏳ **Fila de trabajos:** máx 2 trabajos pesados a la vez (`AKX_JOBS`); si hay que esperar, avisa el puesto y edita ese mensaje cuando empieza

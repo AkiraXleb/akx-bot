@@ -134,7 +134,7 @@ Los chats activados se recuerdan aunque reinicies el bot.
 **Bot privado (opcional):** si defines la variable `AKX_ALLOWED` con tus números (`AKX_ALLOWED=56912345678,5491122334455`), solo esos números pueden hacer `.akx on`. Va en el entorno y no en el código, para no publicar números en el repo.
 **Límite por minuto:** los comandos pesados (stickers, descargas, `.mp3`...) tienen un tope por chat (`RATE_LIMIT_PER_MIN` en `config.js`) para que nadie sature el bot.
 **Fila de trabajos:** como máximo `MAX_PARALLEL_JOBS` trabajos a la vez (2 por defecto, o la variable `AKX_JOBS`); los demás esperan en fila y el bot avisa el puesto.
-**Menú por archivo:** si te mandan un video, foto, audio o sticker sin comando, el bot pregunta qué hacer. Lo que **tú** mandas a tus contactos nunca abre el menú. Para apagarlo: variable `AKX_FILE_MENU=0`.
+**Menú por archivo:** si te mandan un video, foto, audio o sticker sin comando, el bot pregunta qué hacer. Lo que **tú** mandas a tus contactos nunca abre el menú; en tu chat contigo mismo (si el bot usa tu propio número) sí. Un comentario "." también cuenta como sin comando. Para apagarlo: variable `AKX_FILE_MENU=0`.
 
 ## 🧰 Comandos
 
