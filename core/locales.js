@@ -3,7 +3,7 @@
 module.exports = {
   es: {
     'menu.title': '*{bot}* 🤖',
-    'menu.subtitle': '_Hago stickers y descargo videos. Solo funciono en chats privados donde me activaste._',
+    'menu.subtitle': '_Hago stickers, descargo videos y mucho más. Funciono donde me activaron con *.akx on*._',
     'menu.quick': '👉 *EMPIEZA AQUÍ*\n1️⃣ *Sticker:* manda un video o foto y, en el mismo mensaje (donde dice _"Añade un comentario"_), escribe *.s*\n2️⃣ *Descargar un video:* escribe *.dl* y pega el link (TikTok, YouTube, Instagram o X)\n3️⃣ *Solo el audio:* escribe *.yt mp3* y pega el link\n4️⃣ *Efectos:* agrega palabras a *.s*, como *.s rapido*, *.s reversa*, *.s circulo* o *.s byn*\n\n📖 *Lista completa de comandos:*',
     'menu.example': 'Ej:',
     'menu.footer': '❓ ¿No entiendes un comando? Escribe su nombre y *ayuda*, y te explico paso a paso. Ej: *.s ayuda*\n🌐 Idioma: *.lang en* → English',
@@ -51,7 +51,7 @@ module.exports = {
 
   en: {
     'menu.title': '*{bot}* 🤖',
-    'menu.subtitle': '_I make stickers and download videos. I only work in private chats where you turned me on._',
+    'menu.subtitle': '_I make stickers, download videos and much more. I work wherever I was turned on with *.akx on*._',
     'menu.quick': '👉 *START HERE*\n1️⃣ *Sticker:* send a video or photo and, in the same message (where it says _"Add a caption"_), type *.s*\n2️⃣ *Download a video:* type *.dl* and paste the link (TikTok, YouTube, Instagram or X)\n3️⃣ *Audio only:* type *.yt mp3* and paste the link\n4️⃣ *Effects:* add words to *.s*, like *.s fast*, *.s reverse*, *.s circle* or *.s bw*\n\n📖 *Full list of commands:*',
     'menu.example': 'e.g.',
     'menu.footer': '❓ Don\'t get a command? Type its name and *help*, and I\'ll explain step by step. e.g. *.s help*\n🌐 Language: *.lang es* → Español',

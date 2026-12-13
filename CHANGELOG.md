@@ -1,5 +1,11 @@
 # Cambios / Changelog
 
+## 1.4.1
+- ▶️ YouTube: si responde 403, reintenta con otros clientes (android, default sin android_sdkless, ios/tv)
+
+## 1.4.0
+- 🔒 Extensiones privadas: carpeta `private/` (comandos y ganchos propios que nunca se suben a GitHub)
+
 ## 1.3.3
 - 🖼️ Fotos: `.meme`, `byn`, `circulo` e `izq/der` ahora funcionan también con fotos (antes solo se usaba el recorte)
 - ⭕ `circulo` hecho con una máscara PNG: funciona en cualquier ffmpeg, también en Windows

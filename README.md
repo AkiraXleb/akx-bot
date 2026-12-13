@@ -266,6 +266,13 @@ module.exports = {
 
 La plantilla explica todo lo que trae `ctx` (responder, reaccionar, descargar medios, mandar videos o stickers…). Los comandos nuevos heredan solos las reglas de seguridad: solo en chats privados y solo donde esté activado.
 
+### 🔒 Extensiones privadas
+
+¿Quieres comandos o cambios solo para ti, sin publicarlos? Ponlos en una carpeta `private/` dentro del bot: **nunca se sube a GitHub** (está en `.gitignore`) y las actualizaciones automáticas no la tocan.
+
+- `private/commands/*.js` → comandos propios, igual que los de `commands/`.
+- `private/index.js` → ganchos avanzados (mira la explicación en `core/extensions.js`).
+
 ### Estructura
 
 ```
@@ -280,7 +287,7 @@ tests/            pruebas con un WhatsApp simulado  →  npm test
 
 ## 🔐 Privacidad
 
-El repo no lleva datos personales: la sesión de WhatsApp (`auth/`), los chats activados (`data/`) y tus cookies (`cookies.txt`) están en `.gitignore` y nunca se suben. Las pruebas (`npm test`) incluso revisan que no se cuele ningún número real ni correo en el código. Si haces un fork, no subas esas carpetas.
+El repo no lleva datos personales: la sesión de WhatsApp (`auth/`), los chats activados (`data/`), tus números permitidos (`config.local.json`), tus extensiones privadas (`private/`) y tus cookies (`cookies.txt`) están en `.gitignore` y nunca se suben. Las pruebas (`npm test`) incluso revisan que no se cuele ningún número real ni correo en el código. Si haces un fork, no subas esas carpetas.
 
 ## ⚙️ Personalizar
 

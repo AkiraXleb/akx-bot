@@ -18,7 +18,7 @@ function save() {
   fs.writeFileSync(CHATS_FILE, JSON.stringify([...active], null, 2));
 }
 
-// Solo chats privados. Grupos, comunidades, canales, estados y listas de difusión quedan fuera.
+// Chats privados
 function isPrivateChat(jid) {
   return typeof jid === 'string' && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'));
 }

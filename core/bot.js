@@ -10,6 +10,7 @@ const jobs = require('./jobs');
 const ratelimit = require('./ratelimit');
 const stats = require('./stats');
 const reminders = require('./reminders');
+const extensions = require('./extensions');
 const { unwrap, getText } = require('./messages');
 const { loadCommands, buildHelp, suggest } = require('./commands');
 const { makeT, lookup } = require('./i18n');
@@ -29,13 +30,23 @@ async function loadBaileys() {
 /**
  * Devuelve la función que atiende cada mensaje. Está separada de la conexión para poder probarla.
  */
-function createHandler({ baileys, commands = loadCommands(), chatStore = chats, log = logger }) {
+function createHandler({ baileys, commands = loadCommands(), chatStore = chats, log = logger, ext = extensions.load() }) {
   const langOf = (jid) => (chatStore.getLang && chatStore.getLang(jid)) || config.DEFAULT_LANG;
 
   return async function handle(sock, msg) {
     if (!msg.message) return;
     const jid = msg.key.remoteJid;
-    if (!chatStore.isPrivateChat(jid)) return; // NUNCA en grupos ni similares
+    // Solo chats privados. Una extensión privada (carpeta private/) puede aceptar otros chats con accepts(jid).
+    let shared = false;
+    if (!chatStore.isPrivateChat(jid)) {
+      try { shared = Boolean(ext.accepts && ext.gate && ext.accepts(jid)); } catch {}
+      if (!shared) return;
+    }
+
+    // Quién escribe: en privado es el chat; en otros chats, el participante (con su número si WhatsApp lo da)
+    const senders = (shared ? [msg.key.participant, msg.key.participantAlt] : [jid, msg.key.remoteJidAlt]).filter(Boolean);
+    if (ext.onMessage) { try { ext.onMessage({ jid, msg, senders, shared }); } catch {} }
+    let isOwner = Boolean(ext.isOwner && ext.isOwner(senders, Boolean(msg.key.fromMe)));
 
     const m = unwrap(msg.message);
     const text = getText(m);
@@ -47,9 +58,18 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
     const lang = langOf(jid);
     const send = (content) => sock.sendMessage(jid, content, { quoted: msg });
     const cmd = commands.map.get(match[1].toLowerCase());
+
+    // En esos otros chats, la extensión decide quién puede usar qué
+    if (shared) {
+      let g = null;
+      try { g = ext.gate({ jid, msg, cmd, senders, isOwner, chats: chatStore }); } catch {}
+      if (!g || !g.allow) return;
+      isOwner = Boolean(g.isOwner);
+    }
+
     if (!cmd) {
-      // Comando que no existe: si el bot está activo y se parece a uno real, se sugiere
-      if (chatStore.isActive(jid)) {
+      // Comando que no existe: si el bot está activo y se parece a uno real, se sugiere (solo en privado, para no molestar)
+      if (!shared && chatStore.isActive(jid)) {
         const guess = suggest(match[1], commands.map);
         if (guess) await send({ text: makeT(null, lang, { bot: config.BOT_NAME })('didyoumean', { typed: match[1], suggest: guess }) });
       }
@@ -60,7 +80,8 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
 
     const ctx = {
       sock, jid, msg, m, text, args, config, baileys, logger: log, lang,
-      senders: [jid, msg.key.remoteJidAlt].filter(Boolean), // posibles identificadores del que escribe (para la lista de permitidos)
+      senders, // posibles identificadores del que escribe
+      shared, isOwner, ext,
       chats: chatStore,
       commands: commands.list,
       t: makeT(cmd, lang, { bot: config.BOT_NAME }),   // ctx.t('clave', { var: valor }) → texto en el idioma del chat
@@ -79,7 +100,7 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
     if (help && /^(ayuda|help|\?)$/i.test(args)) return ctx.reply(ctx.t('help'));
 
     // Los comandos pesados (marcados con heavy: true) tienen un límite por minuto
-    if (cmd.heavy && !ratelimit.allow(jid, config.RATE_LIMIT_PER_MIN)) return ctx.reply(ctx.t('ratelimit'));
+    if (cmd.heavy && !ratelimit.allow(shared ? `${jid}|${senders[0]}` : jid, config.RATE_LIMIT_PER_MIN)) return ctx.reply(ctx.t('ratelimit'));
 
     try {
       await cmd.run(ctx);

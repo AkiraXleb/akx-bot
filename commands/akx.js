@@ -15,10 +15,12 @@ module.exports = {
   },
   async run(ctx) {
     const sub = ctx.args.toLowerCase();
+    // Chats aceptados por una extensión privada: ella maneja .akx
+    if (ctx.shared && ctx.ext?.akx) return ctx.ext.akx(ctx, sub);
     if (sub === 'on') {
-      // Si el dueño definió AKX_ALLOWED, solo esos números pueden activarlo
+      // Si se definieron números permitidos, solo esos (y el dueño) pueden activarlo
       const allowed = ctx.config.ALLOWED_NUMBERS;
-      if (allowed.length && !ctx.senders.some((j) => allowed.includes(String(j).split('@')[0].split(':')[0]))) {
+      if (allowed.length && !ctx.isOwner && !ctx.senders.some((j) => allowed.includes(String(j).split('@')[0].split(':')[0]))) {
         return ctx.reply(ctx.t('akx.denied'));
       }
       ctx.chats.enable(ctx.jid);

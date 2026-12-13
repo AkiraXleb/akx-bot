@@ -12,3 +12,7 @@ data/
 .env
 .DS_Store
 cookies.txt
+
+# Tus datos y extensiones privadas: nunca se suben
+config.local.json
+private/

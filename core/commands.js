@@ -16,13 +16,15 @@ const fs = require('fs');
 const path = require('path');
 const { makeT, lookup } = require('./i18n');
 
-function loadCommands(dir = path.join(__dirname, '..', 'commands')) {
+function loadCommands(dirs = [path.join(__dirname, '..', 'commands'), path.join(__dirname, '..', 'private', 'commands')]) {
   const map = new Map();
   const list = [];
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && !f.startsWith('_')).sort();
-  for (const f of files) {
+  const files = [].concat(dirs).filter((d) => fs.existsSync(d))
+    .flatMap((dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.js') && !f.startsWith('_')).sort().map((f) => path.join(dir, f)));
+  for (const file of files) {
+    const f = path.relative(path.join(__dirname, '..'), file);
     // un archivo puede traer un comando o una lista de comandos
-    const mods = (() => { try { const x = require(path.join(dir, f)); return Array.isArray(x) ? x : [x]; } catch (e) { console.error(`⚠️ No pude cargar commands/${f}: ${e.message}`); return []; } })();
+    const mods = (() => { try { const x = require(file); return Array.isArray(x) ? x : [x]; } catch (e) { console.error(`⚠️ No pude cargar ${f}: ${e.message}`); return []; } })();
     for (const c of mods) try {
       if (!c || typeof c.name !== 'string' || typeof c.run !== 'function') throw new Error('le falta "name" o "run"');
       const names = [c.name, ...(c.aliases || [])].map((n) => n.toLowerCase());
@@ -32,7 +34,7 @@ function loadCommands(dir = path.join(__dirname, '..', 'commands')) {
       names.forEach((n) => map.set(n, c));
       list.push(c);
     } catch (e) {
-      console.error(`⚠️ No pude cargar commands/${f}: ${e.message}`);
+      console.error(`⚠️ No pude cargar ${f}: ${e.message}`);
     }
   }
   return { map, list };

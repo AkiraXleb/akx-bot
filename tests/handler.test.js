@@ -29,6 +29,7 @@ if (FF) {
 function memoryChats() {
   const on = new Set();
   const langs = {};
+  const modes = {};
   return {
     isPrivateChat: chats.isPrivateChat,
     isActive: (j) => on.has(j), enable: (j) => on.add(j), disable: (j) => on.delete(j),
@@ -49,14 +50,14 @@ async function setup(extra = {}) {
     waUploadToServer: async () => ({ mediaUrl: 'https://mmg.whatsapp.net/x', directPath: '/x' }),
   };
   const store = memoryChats();
-  const handle = createHandler({ baileys, chatStore: store, commands: extra.commands || loadCommands() });
-  const say = (text, { jid = PRIVATE, video = false, quotedText } = {}) => {
+  const handle = createHandler({ baileys, chatStore: store, commands: extra.commands || loadCommands([path.join(__dirname, '..', 'commands')]), ext: extra.ext || {} });
+  const say = (text, { jid = PRIVATE, video = false, quotedText, participant, participantAlt, remoteJidAlt, fromMe } = {}) => {
     const message = video
       ? { videoMessage: { caption: text, fileLength: 1000 } }
       : quotedText
         ? { extendedTextMessage: { text, contextInfo: { quotedMessage: { conversation: quotedText } } } }
         : { conversation: text };
-    return handle(sock, { key: { remoteJid: jid, id: 'ID' + Math.random() }, message });
+    return handle(sock, { key: { remoteJid: jid, id: 'ID' + Math.random(), participant, participantAlt, remoteJidAlt, fromMe }, message });
   };
   const texts = () => sent.map((s) => s.content.text).filter(Boolean);
   return { say, sent, relayed, texts, store };
@@ -679,4 +680,72 @@ test('fotos: .s byn circulo y .meme usan todas las opciones (antes solo el recor
   assert.equal(px(2, 2)[3], 0, 'la esquina debe ser transparente (círculo)');
   const c = px(254, 254);
   assert.ok(c[3] > 200 && Math.abs(c[0] - c[1]) < 10, `el centro debe verse y ser gris: ${c}`);
+});
+
+// ---------- solo chats privados (salvo extensión privada) ----------
+const OTHER_CHAT = '120363000000000000@g.us';
+
+test('sin extensión privada, solo responde en chats privados', async () => {
+  const t = await setup();
+  await t.say('.akx on', { jid: OTHER_CHAT, participant: '56955555555@s.whatsapp.net' });
+  await t.say('.akx on', { jid: OTHER_CHAT, participant: '1@lid', fromMe: true });
+  await t.say('.dado', { jid: OTHER_CHAT, participant: '56911111111@s.whatsapp.net' });
+  assert.equal(t.sent.length, 0);
+  assert.ok(!t.store.isActive(OTHER_CHAT));
+});
+
+test('una extensión privada puede aceptar otros chats y su gate decide; lo que no acepta sigue fuera', async () => {
+  const seen = [];
+  const ext = {
+    onMessage: (i) => seen.push(i.shared),
+    accepts: (jid) => jid === OTHER_CHAT,
+    gate: ({ cmd, senders }) => ({ allow: senders.includes('boss@s.whatsapp.net') || (cmd && cmd.name === 'dado'), isOwner: senders.includes('boss@s.whatsapp.net') }),
+    akx: async (ctx, sub) => { if (sub === 'on') { ctx.chats.enable(ctx.jid); await ctx.reply('chat ON'); } },
+  };
+  const real = await loadBaileys();
+  const sent = [];
+  const sock = { user: { id: '9:1@s.whatsapp.net' }, sendMessage: async (j, c) => { sent.push({ j, c }); } };
+  const store = memoryChats();
+  const handle = createHandler({ baileys: real, chatStore: store, ext });
+  const say = (text, jid, participant) => handle(sock, { key: { remoteJid: jid, id: 'X' + Math.random(), participant }, message: { conversation: text } });
+  await say('.akx on', OTHER_CHAT, 'friend@s.whatsapp.net');
+  assert.equal(sent.length, 0);
+  await say('.akx on', OTHER_CHAT, 'boss@s.whatsapp.net');
+  assert.equal(sent.at(-1).c.text, 'chat ON');
+  await say('.dado', OTHER_CHAT, 'friend@s.whatsapp.net');
+  assert.match(sent.at(-1).c.text, /Salió/);
+  const n = sent.length;
+  for (const jid of ['status@broadcast', '1@newsletter', '1@broadcast']) await say('.akx on', jid, 'boss@s.whatsapp.net');
+  assert.equal(sent.length, n);
+  assert.ok(seen.includes(true));
+});
+
+test('carga comandos de private/commands si existe', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'akxpriv-'));
+  fs.writeFileSync(path.join(dir, 'secreto.js'), "module.exports = { name: 'secreto', i18n: { es: { summary: 'x' }, en: { summary: 'x' } }, run: async () => {} };");
+  const { map } = loadCommands([path.join(__dirname, '..', 'commands'), dir, path.join(dir, 'no-existe')]);
+  assert.ok(map.has('secreto'));
+  assert.ok(map.has('s'));
+});
+
+test('YouTube con 403: reintenta con otros clientes (android, default sin sdkless...)', { skip: skipTT }, async () => {
+  const FAKE403 = path.join(tmp, 'fake403.sh');
+  fs.writeFileSync(FAKE403, `#!/bin/bash
+[ "$1" = "--version" ] && { echo 2026.01.01; exit 0; }
+[ "$1" = "--list-impersonate-targets" ] && { echo "Chrome-131  curl_cffi"; exit 0; }
+echo "$@" >> "${ARGS}"
+if [[ "$*" != *player_client=android* || "$*" == *sdkless* ]]; then echo "ERROR: unable to download video data: HTTP Error 403: Forbidden" >&2; exit 1; fi
+out=""; prev=""; for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
+cp "${VIDEO}" "\${out/%(ext)s/mp4}"
+`, { mode: 0o755 });
+  process.env.YTDLP_PATH = FAKE403;
+  require('../lib/downloader')._reset?.();
+  fs.writeFileSync(ARGS, '');
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.yt https://youtu.be/abc');
+  assert.ok(t.sent.some((s) => s.content.video), 'termina bajando con el cliente android');
+  assert.match(fs.readFileSync(ARGS, 'utf8'), /player_client=android/);
+  process.env.YTDLP_PATH = FAKE;
+  require('../lib/downloader')._reset();
 });
