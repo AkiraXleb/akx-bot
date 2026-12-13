@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.4.2
+- 🧪 Elige un ffmpeg que sepa escribir texto (el ffmpeg-static de Linux no trae `drawtext`): arregla `.meme`/`.ttp` en Linux y las pruebas de GitHub
+
 ## 1.4.1
 - ▶️ YouTube: si responde 403, reintenta con otros clientes (android, default sin android_sdkless, ios/tv)
 

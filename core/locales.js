@@ -37,6 +37,7 @@ module.exports = {
     'err.NO_FFMPEG': '⚠️ Falta ffmpeg en el equipo donde corre el bot. En Termux: *pkg install ffmpeg*',
     'err.BLOCKED': '⚠️ {platform} bloqueó la descarga. Actualiza yt-dlp (*pip install -U yt-dlp*) y reinicia el bot. Si sigue, mira la sección de solución de problemas del README.',
     'err.GENERIC': '⚠️ No pude descargar eso. Intenta de nuevo en un momento.',
+    'err.NO_DRAWTEXT': '⚠️ El ffmpeg del equipo donde corre el bot no sabe escribir texto. Instala ffmpeg completo (Linux: *sudo apt install ffmpeg* · Termux: *pkg install ffmpeg*) y reinicia el bot.',
 
     'dl.caption': '📥 {title}\n_{bot}_',
     'dl.caption.plain': '📥 Descargado con {bot}',
@@ -85,6 +86,7 @@ module.exports = {
     'err.NO_FFMPEG': '⚠️ ffmpeg is missing on the machine running the bot. On Termux: *pkg install ffmpeg*',
     'err.BLOCKED': '⚠️ {platform} blocked the download. Update yt-dlp (*pip install -U yt-dlp*) and restart the bot. If it keeps failing, see the troubleshooting section of the README.',
     'err.GENERIC': '⚠️ I couldn\'t download that. Try again in a moment.',
+    'err.NO_DRAWTEXT': '⚠️ The ffmpeg on the machine running the bot can\'t draw text. Install full ffmpeg (Linux: *sudo apt install ffmpeg* · Termux: *pkg install ffmpeg*) and restart the bot.',
 
     'dl.caption': '📥 {title}\n_{bot}_',
     'dl.caption.plain': '📥 Downloaded with {bot}',
