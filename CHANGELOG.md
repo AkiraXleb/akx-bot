@@ -1,6 +1,7 @@
 # Cambios / Changelog
 
 ## 1.4.2
+- 🤖 `CLAUDE.md` con la guía del proyecto para Claude Code
 - 🧪 Elige un ffmpeg que sepa escribir texto (el ffmpeg-static de Linux no trae `drawtext`): arregla `.meme`/`.ttp` en Linux y las pruebas de GitHub
 
 ## 1.4.1
