@@ -87,6 +87,20 @@ npm start
 
 En PC, ffmpeg viene incluido automáticamente.
 
+### 🪟 Dejarlo en segundo plano en Windows (sin ventana abierta)
+
+En la carpeta `windows/` hay archivos de doble clic:
+
+| Archivo | Qué hace |
+|---|---|
+| `vincular.bat` | Solo la primera vez: pide el número y muestra el código para vincular |
+| `iniciar-oculto.bat` | Deja el bot corriendo **en segundo plano** (instala [pm2](https://pm2.keymetrics.io) si falta). Ya puedes cerrar todo |
+| `ver-logs.bat` | Muestra lo que dice el bot (cerrar la ventana no lo apaga) |
+| `detener.bat` | Apaga el bot |
+| `inicio-con-windows.bat` | Hace que el bot arranque solo y oculto al prender el PC |
+
+El bot funciona mientras el PC esté encendido. Las actualizaciones automáticas siguen funcionando.
+
 ---
 
 ## 🔗 Vincular WhatsApp
