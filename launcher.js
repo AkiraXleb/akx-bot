@@ -4,6 +4,7 @@ const path = require('path');
 
 function launch() {
   const child = spawn(process.execPath, [path.join(__dirname, 'index.js')], {
+    windowsHide: true, // en segundo plano (pm2) Windows abriría una ventana nueva para el bot
     stdio: 'inherit',
     env: { ...process.env, AKX_LAUNCHER: '1' },
   });

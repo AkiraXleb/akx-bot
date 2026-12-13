@@ -10,7 +10,7 @@ function uptime(sec, lang) {
 
 function version(cmd, pre, flag) {
   try {
-    const r = spawnSync(cmd, [...pre, flag], { encoding: 'utf8', timeout: 8000 });
+    const r = spawnSync(cmd, [...pre, flag], { encoding: 'utf8', timeout: 8000, windowsHide: true });
     return r.status === 0 ? (r.stdout || '').trim().split('\n')[0] : null;
   } catch {
     return null;

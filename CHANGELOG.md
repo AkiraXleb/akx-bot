@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.3.1
+- 🪟 Windows: el bot en segundo plano ya no abre ventanas de consola (que al cerrarlas se volvían a abrir)
+
 ## 1.3.0
 - ✨ Efectos de sticker: `rapido`/`lento`/`2x`, `reversa`, `boomerang`, `byn`, `circulo`
 - 😂 `.meme` (texto arriba/abajo en foto o video) y `.ttp` / `.attp` (stickers de texto)

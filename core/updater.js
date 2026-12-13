@@ -18,7 +18,7 @@ function run(cmd, args, opts = {}) {
     let out = '';
     let p;
     try {
-      p = spawn(cmd, args, { cwd: opts.cwd || ROOT, stdio: ['ignore', 'pipe', 'pipe'], shell: !!opts.shell });
+      p = spawn(cmd, args, { cwd: opts.cwd || ROOT, stdio: ['ignore', 'pipe', 'pipe'], shell: !!opts.shell, windowsHide: true });
     } catch (e) {
       return resolve({ code: -1, out: String(e.message) });
     }
@@ -39,7 +39,7 @@ const git = (...args) => run('git', args);
  */
 async function updateBotCode() {
   if (!fs.existsSync(path.join(ROOT, '.git'))) return { updated: false, reason: 'no es un repositorio git (¿bajaste el zip?)' };
-  if (spawnSync('git', ['--version'], { stdio: 'ignore' }).status !== 0) return { updated: false, reason: 'git no está instalado' };
+  if (spawnSync('git', ['--version'], { stdio: 'ignore', windowsHide: true }).status !== 0) return { updated: false, reason: 'git no está instalado' };
 
   const dirty = await git('status', '--porcelain', '--untracked-files=no');
   if (dirty.code !== 0) return { updated: false, reason: 'no pude leer el estado de git' };
@@ -83,7 +83,7 @@ async function updateBotCode() {
 function pythonOf(cmd) {
   try {
     if (process.platform === 'win32') {
-      const r = spawnSync('where', [cmd], { encoding: 'utf8' });
+      const r = spawnSync('where', [cmd], { encoding: 'utf8', windowsHide: true });
       const first = (r.stdout || '').split(/\r?\n/).find(Boolean);
       if (!first) return null;
       const dir = path.dirname(first);
@@ -91,7 +91,7 @@ function pythonOf(cmd) {
       const py = path.join(path.dirname(dir), 'python.exe');
       return fs.existsSync(py) ? py : null;
     }
-    const r = spawnSync('which', [cmd], { encoding: 'utf8' });
+    const r = spawnSync('which', [cmd], { encoding: 'utf8', windowsHide: true });
     const file = (r.stdout || '').trim().split('\n')[0];
     if (!file) return null;
     const head = fs.readFileSync(file, 'utf8').slice(0, 300).split('\n')[0];

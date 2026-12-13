@@ -1,6 +1,6 @@
 {
   "name": "akx-bot",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Bot de WhatsApp modular y bilingüe (ES/EN): stickers con sonido, descargas de TikTok, YouTube, Instagram y X. Android (Termux) y PC.",
   "main": "index.js",
   "scripts": {
