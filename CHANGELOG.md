@@ -1,5 +1,13 @@
 # Cambios / Changelog
 
+## 1.6.2
+- ✨ **`.attp` con 10 estilos** (`.attp <estilo> <texto>`, sin estilo = arcoíris como antes): `escribir` ⌨️, `tambalear` 〰️, `neon` 💡, `arcoiris` 🌈, `latido` 💓, `rebote` 🏀, `temblor` 📳, `glitch` 📺, `fuego` 🔥 y `aparecer` 🌫️ (también en inglés: `type`, `wobble`, `pulse`, `fire`, `fade`…). Todo con ffmpeg (`lib/textsticker.js`)
+- 🎨 `.estilos` (o `.attp estilos`) manda una muestra de cada estilo con su nombre
+- 📦 Los stickers animados de texto quedan siempre bajo 500 KB (antes un texto largo con `.attp` podía pasarse) y ya no se corta el final de los textos largos: las líneas se alargan y la letra se achica
+- 🐛 Arreglo: el texto que se mueve ya no deja estelas (los fotogramas del WebP se marcan "sin mezcla")
+- 🛟 Si el ffmpeg no tiene algún filtro o un estilo falla, sale uno simple en vez de un error
+- 🗣️ Las reglas sin IA y la IA entienden _"hazme un sticker que diga hola con efecto neón"_ → `.attp neon hola`
+
 ## 1.6.1
 - 🎱 `.bola` con IA: si la IA local está conectada, responde ella como bola mágica (corta, mística y divertida, en el idioma del chat). Si está apagada, tarda o falla, usa las frases de siempre, sin mostrar error. Cuenta para el límite por minuto de la IA
 - 📘 `CLAUDE.md`: sección de reglas principales (privacidad y alcance del repo público)

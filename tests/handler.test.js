@@ -1372,3 +1372,140 @@ test('.bola: IA apagada, lenta, que falla o pasada del límite → frase fija, s
     assert.equal(o.calls.length, 1);
   }, { perMinute: 1 });
 });
+
+// ---------- .attp con estilos ----------
+const textsticker = require('../lib/textsticker');
+const CAN_TEXT = !!FF && textsticker.availableFilters().has('drawtext');
+const LONG80 = 'Cuando el profe dice que mañana hay prueba sorpresa de 100% y nadie estudió nada!!'.slice(0, 80);
+
+// Lee un WebP animado: lienzo, bucles, fotogramas (duración y si mezclan con el anterior)
+function readWebp(buf) {
+  const b = Buffer.from(buf);
+  assert.equal(b.toString('latin1', 0, 4), 'RIFF');
+  assert.equal(b.toString('latin1', 8, 12), 'WEBP');
+  const u24 = (o) => b[o] | (b[o + 1] << 8) | (b[o + 2] << 16);
+  const info = { animated: false, w: 0, h: 0, loops: null, frames: [] };
+  for (let p = 12; p + 8 <= b.length;) {
+    const id = b.toString('latin1', p, p + 4);
+    const size = b.readUInt32LE(p + 4);
+    const d = p + 8;
+    if (id === 'VP8X') Object.assign(info, { animated: !!(b[d] & 0x02), w: u24(d + 4) + 1, h: u24(d + 7) + 1 });
+    if (id === 'ANIM') info.loops = b.readUInt16LE(d + 4);
+    if (id === 'ANMF') info.frames.push({ x: u24(d) * 2, y: u24(d + 3) * 2, w: u24(d + 6) + 1, h: u24(d + 9) + 1, ms: u24(d + 12), blend: !(b[d + 15] & 0x02) });
+    p = d + size + (size & 1);
+  }
+  return info;
+}
+
+test('.attp: cada estilo da un WebP animado de 512x512, en bucle, de 2 a 3 s y bajo 500 KB (texto largo)', { skip: !CAN_TEXT && 'ffmpeg sin drawtext' }, async () => {
+  const filters = textsticker.availableFilters();
+  for (const id of textsticker.STYLE_IDS) {
+    const { webp, style } = await textsticker.animatedText(LONG80, id);
+    assert.equal(style, textsticker.usableStyle(id, filters), id);
+    const w = readWebp(webp);
+    assert.ok(webp.length <= 500 * 1024, `${id}: ${Math.round(webp.length / 1024)} KB`);
+    assert.ok(w.animated && w.w === 512 && w.h === 512, id);
+    assert.equal(w.loops, 0, `${id}: en bucle`);
+    assert.ok(w.frames.length >= 10, `${id}: ${w.frames.length} fotogramas`);
+    const total = w.frames.reduce((a, fr) => a + fr.ms, 0);
+    assert.ok(total >= 1900 && total <= 3100, `${id}: dura ${total} ms`);
+    // sin estelas: los fotogramas de lienzo completo reemplazan al anterior (no se mezclan)
+    for (const fr of w.frames) if (fr.w === 512 && fr.h === 512) assert.equal(fr.blend, false, id);
+  }
+});
+
+test('.attp: si al ffmpeg le falta un filtro o un estilo falla, usa uno simple en vez de fallar', { skip: !CAN_TEXT && 'ffmpeg sin drawtext' }, async () => {
+  const r1 = await textsticker.animatedText('Hola', 'neon', { filters: new Set(['drawtext', 'hue']) });
+  assert.equal(r1.style, 'arcoiris');
+  assert.equal(textsticker.usableStyle('fuego', new Set(['drawtext'])), 'aparecer');
+  const r2 = await textsticker.animatedText('Hola', 'fuego', { filters: new Set(['drawtext']) });
+  assert.equal(r2.style, 'aparecer');
+  assert.ok(readWebp(r2.webp).animated);
+  // un estilo que ffmpeg rechaza → se usa el arcoíris
+  const orig = textsticker._build.glitch;
+  textsticker._build.glitch = () => ({ dur: 2, graph: 'filtro_que_no_existe[out]' });
+  try {
+    const r3 = await textsticker.animatedText('Hola', 'glitch');
+    assert.equal(r3.style, 'arcoiris');
+  } finally {
+    textsticker._build.glitch = orig;
+  }
+});
+
+test('.attp en el chat: estilo, sin estilo, sin texto y ayuda; .ttp sigue quieto', { skip: !CAN_TEXT && 'ffmpeg sin drawtext' }, async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  const stickers = () => t.sent.filter((s) => s.content.sticker);
+  await t.say('.attp neón Hola');
+  await t.say('.attp Feliz cumple');
+  assert.equal(stickers().length, 2);
+  for (const s of stickers()) assert.ok(readWebp(s.content.sticker).animated);
+  await t.say('.attp fuego');
+  assert.match(t.texts().at(-1), /Escribe el texto/);
+  await t.say('.attp ayuda');
+  assert.match(t.texts().at(-1), /neon[\s\S]*fuego[\s\S]*\.estilos/);
+  await t.say('.ttp Hola');
+  assert.equal(stickers().length, 3);
+  assert.equal(readWebp(stickers().at(-1).content.sticker).animated, false);
+  assert.deepEqual(textsticker.splitStyle('estilo Fire Hi there'), { style: 'fuego', text: 'Hi there' });
+  assert.deepEqual(textsticker.splitStyle('Hola mundo'), { style: null, text: 'Hola mundo' });
+});
+
+test('.estilos (y .attp estilos) manda una muestra de cada estilo con su nombre', { skip: !CAN_TEXT && 'ffmpeg sin drawtext' }, async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.estilos');
+  const n = textsticker.STYLE_IDS.length;
+  const stickers = () => t.sent.filter((s) => s.content.sticker);
+  assert.equal(stickers().length, n);
+  assert.match(t.texts().at(-2), /Estilos para \.attp/);
+  assert.match(t.texts().at(-1), /\.attp neon Hola/);
+  for (const s of stickers()) assert.ok(readWebp(s.content.sticker).animated);
+  await t.say('.attp estilos'); // las muestras ya están hechas: no se vuelven a crear
+  assert.equal(stickers().length, 2 * n);
+});
+
+test('reglas sin IA: "hazme un sticker que diga hola con efecto neón" → .attp neon hola', () => {
+  const { detect } = require('../core/intent');
+  const d = (text, media = null, fromMenu = false) => detect({ text, media, fromMenu });
+  const ts = (command, args) => ({ command, args, textOnly: true });
+  assert.deepEqual(d('hazme un sticker que diga hola con efecto neón'), ts('attp', 'neon hola'));
+  assert.deepEqual(d('Hazme un sticker que diga "Feliz cumple Ana" con letras de fuego'), ts('attp', 'fuego Feliz cumple Ana'));
+  assert.deepEqual(d('sticker de fuego que diga te quiero'), ts('attp', 'fuego te quiero'));
+  assert.deepEqual(d('un sticker animado que diga buenos días'), ts('attp', 'buenos días'));
+  assert.deepEqual(d('sticker animado que diga fuego en el corazón'), ts('attp', 'arcoiris fuego en el corazón'));
+  assert.deepEqual(d('hazme un sticker que diga hola'), ts('ttp', 'hola'));
+  assert.deepEqual(d('sticker que diga me gusta el fuego'), ts('ttp', 'me gusta el fuego'));
+  assert.deepEqual(d('make a sticker that says hi with a neon effect'), ts('attp', 'neon hi'));
+  assert.deepEqual(d('sticker that says good morning, glitch style'), ts('attp', 'glitch good morning'));
+  // con el archivo del último menú también; con un archivo en el mensaje, sigue siendo sticker del archivo
+  assert.deepEqual(d('sticker que diga hola estilo rebote', 'videoMessage', true), ts('attp', 'rebote hola'));
+  assert.deepEqual(d('sticker que diga hola estilo rebote', 'videoMessage'), { command: 's', args: '' });
+  assert.equal(d('que diga hola'), null);
+  assert.equal(d('el sticker de ayer decía hola'), null);
+});
+
+test('pedido con palabras en el chat → sticker de texto animado (sin IA)', { skip: !CAN_TEXT && 'ffmpeg sin drawtext' }, async () => {
+  await withoutAI(async () => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('hazme un sticker que diga hola con efecto neón');
+    assert.match(t.texts().at(-1), /Entendí: \*\.attp neon hola\*/);
+    const st = t.sent.filter((s) => s.content.sticker);
+    assert.equal(st.length, 1);
+    assert.ok(readWebp(st[0].content.sticker).animated);
+  });
+});
+
+test('la IA conoce .attp y sus estilos y puede pedirlo', { skip: !CAN_TEXT && 'ffmpeg sin drawtext' }, async () => {
+  await withAI(() => '{"command":"attp","args":"fuego hola"}', async (o) => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.ia hazme un sticker de letras en llamas que diga hola');
+    const sys = o.calls[0].messages[0].content;
+    assert.match(sys, /- attp: .*neon.*fuego/);
+    assert.match(sys, /sticker que diga hola con efecto neón" → \{"command":"attp","args":"neon hola"\}/);
+    assert.match(t.texts().at(-1), /Entendí: \*\.attp fuego hola\*/);
+    assert.equal(t.sent.filter((s) => s.content.sticker).length, 1);
+  });
+});

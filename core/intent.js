@@ -6,6 +6,7 @@
 //   "descarga esto https://tiktok…"  → .dl <link>
 // Es rápido y no necesita nada extra (sirve en Termux). Si no está seguro, devuelve null.
 const { platformOf } = require('../lib/downloader');
+const { STYLES, styleOf } = require('../lib/textsticker');
 
 // minúsculas y sin tildes: "Pásalo" → "pasalo"
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -37,6 +38,41 @@ const VOICE_FX = [
 
 const join = (...xs) => xs.filter(Boolean).join(' ').trim();
 
+// Stickers de puro texto: "hazme un sticker que diga hola con efecto neón" → .attp neon hola
+//   "sticker de fuego que diga feliz cumple" → .attp fuego feliz cumple · "sticker que diga hola" → .ttp hola
+const STYLE_ALT = Object.values(STYLES).flatMap((s) => s.names).sort((a, b) => b.length - a.length).join('|');
+const SAYS = /\b(?:que\s+(?:diga|digan|dice|dicen)|diciendo|con\s+el\s+texto|con\s+la\s+frase|con\s+las?\s+palabras?|that\s+says|saying|that\s+reads|with\s+the\s+(?:text|words?))\s+(.+)$/;
+// el estilo al final, siempre con una palabra que lo marque: "con efecto neon", "estilo fuego", "with a neon effect"
+const STYLE_TAIL = new RegExp(`(?:^|[\\s,]+)(?:(?:con|en|de|y|with|in|and)\\s+)?(?:(?:el|un|la|una|the|a|an)\\s+)?`
+  + `(?:(?:efecto|estilo|letras?|animacion|effect|style|letters?|animation)\\s+(?:de\\s+)?(${STYLE_ALT})|(${STYLE_ALT})\\s+(?:effect|style|letters))[\\s.!]*$`);
+const STYLE_WORD = new RegExp(`\\b(${STYLE_ALT})\\b`);
+const ANIMATED = /\b(animad[oa]|animated|que se mueva|con movimiento|moving)\b/;
+
+function textStickerIntent(text) {
+  const base = String(text).normalize('NFC').trim();
+  const n = norm(base);
+  if (n.length !== base.length || !has(n, W.sticker)) return null; // (si quitar tildes cambia el largo, mejor no)
+  const m = SAYS.exec(n);
+  if (!m) return null;
+  const start = m.index + m[0].length - m[1].length;
+  let end = n.length;
+  let style = null;
+  const tail = STYLE_TAIL.exec(n.slice(start));
+  if (tail) {
+    style = styleOf(tail[1] || tail[2]);
+    end = start + tail.index;
+  }
+  if (!style) style = styleOf((n.slice(0, m.index).match(STYLE_WORD) || [])[1] || ''); // "sticker neon que diga…"
+  const words = base.slice(start, end).trim().replace(/^["'“”«»]+/, '').replace(/["'“”«».,]+$/, '').trim();
+  if (!words) return null;
+  if (style || has(n.slice(0, m.index), ANIMATED)) {
+    // si el texto empieza con el nombre de un estilo ("fuego en el corazón"), se aclara el estilo normal
+    if (!style && styleOf(words.split(/\s+/)[0])) style = 'arcoiris';
+    return { command: 'attp', args: join(style, words), textOnly: true };
+  }
+  return { command: 'ttp', args: words, textOnly: true };
+}
+
 /**
  * text:  lo que escribió la persona (sin punto)
  * media: el tipo de archivo que hay (en el mensaje, el citado o el último menú): 'videoMessage' | 'imageMessage' |
@@ -44,9 +80,14 @@ const join = (...xs) => xs.filter(Boolean).join(' ').trim();
  * url:   un link que venga en el mensaje (o en el citado)
  * Devuelve { command, args } o null.
  */
-function detect({ text, media = null, url = null }) {
+function detect({ text, media = null, url = null, fromMenu = false }) {
   const t = norm(text);
   if (!t.trim()) return null;
+  // Sticker de texto: si no hay link ni un archivo en el mensaje (el del último menú no cuenta)
+  if (!url && (!media || fromMenu)) {
+    const ts = textStickerIntent(text);
+    if (ts) return ts;
+  }
   const doc = has(t, W.doc) ? 'doc' : '';
   const fx = STICKER_FX.filter(([re]) => has(t, re));
   const fxArgs = fx.map(([, a]) => a);

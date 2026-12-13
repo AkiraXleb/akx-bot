@@ -92,8 +92,9 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
         // 2) Pedidos con palabras, sin IA: "pásalo a sticker", "solo el audio", "descarga <link>"...
         const target = mediaTarget(msg, m, quotedId);
         const url = extractUrl(text) || extractUrl(quotedText(m));
-        const wanted = intent.detect({ text, media: target?.type, url });
-        if (wanted) return runSuggested(wanted.command, wanted.args, target, msg);
+        const wanted = intent.detect({ text, media: target?.type, url, fromMenu: !!target?.fromMenu });
+        // (un sticker de puro texto no usa ningún archivo: responde al mensaje de la persona)
+        if (wanted) return runSuggested(wanted.command, wanted.args, wanted.textOnly ? null : target, msg);
         // 3) Modo conversación con la IA (".ia on"): los mensajes de texto van a la IA; los archivos, al menú
         if (!media && aichat.isOn(jid)) return askAI(msg, m, text, true);
       }
@@ -121,7 +122,7 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
       const e = filemenu.entry(jid, quotedId);
       if (!e) return null;
       const em = unwrap(e.msg.message);
-      return { msg: e.msg, m: em, type: filemenu.mediaOf(em)?.type || null };
+      return { msg: e.msg, m: em, type: filemenu.mediaOf(em)?.type || null, fromMenu: true };
     }
 
     // Ejecuta un comando que propuso la IA o las reglas sin IA. Solo comandos que existen (y no los bloqueados);

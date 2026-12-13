@@ -30,6 +30,7 @@ Ejemplos:
 "hazlo sticker redondo" (con un video) → {"command":"s","args":"circulo"}
 "descarga https://vm.tiktok.com/abc" → {"command":"dl","args":"https://vm.tiktok.com/abc"}
 "tira un dado" → {"command":"dado","args":""}
+"hazme un sticker que diga hola con efecto neón" → {"command":"attp","args":"neon hola"}
 Comandos:
 ${cmds}`,
   en: (bot, cmds) => `You are the assistant of ${bot}, a WhatsApp bot. You are friendly and reply in English, briefly (1 to 3 sentences).
@@ -42,6 +43,7 @@ Examples:
 "make it a round sticker" (with a video) → {"command":"s","args":"circulo"}
 "download https://vm.tiktok.com/abc" → {"command":"dl","args":"https://vm.tiktok.com/abc"}
 "roll a die" → {"command":"dado","args":""}
+"make a sticker that says hi with a fire effect" → {"command":"attp","args":"fire hi"}
 Commands:
 ${cmds}`,
 };

@@ -22,7 +22,7 @@ Hecho por **AkiraXleb** con **Claude**.
 - 📥 Descarga de **TikTok, YouTube, Instagram y X** (video o solo audio MP3), o lo convierte directo en sticker
 - 🌐 **Español e inglés**: cada chat elige su idioma con `.lang`
 - 🧭 Menú por categorías con ejemplos, y sugerencias si te equivocas al escribir un comando
-- ✨ Efectos de sticker: velocidad, reversa, boomerang, blanco y negro, redondo; memes con texto (`.meme`) y stickers de texto (`.ttp` / `.attp` 🌈)
+- ✨ Efectos de sticker: velocidad, reversa, boomerang, blanco y negro, redondo; memes con texto (`.meme`) y stickers de texto (`.ttp`, y animados con `.attp` en 10 estilos: neón 💡, fuego 🔥, glitch 📺, rebote 🏀… mira `.estilos`)
 - 🎙️ Efectos de voz (`.efecto ardilla`, `robot`, `eco`...), juegos (`.dado`, `.ppt`, `.bola`), encuestas, recordatorios, calculadora, clima y cambio de moneda
 - 🖼️ Fotos a sticker, sticker a foto (`.img`), audio de videos y stickers (`.mp3`), códigos QR (`.qr`) y `.ping`
 - 🤔 **Manda un archivo sin comando** y el bot pregunta qué hacer (*1. Sticker 2. Audio…*): respondes con el número
@@ -56,7 +56,7 @@ tú:   .lang en                          → now in English
 | `.s rapido` `reversa` `boomerang` | `.tt` TikTok | `.efecto robot` | `.elige a \| b` | `.clima Santiago` |
 | `.s byn` `circulo` `izq` | `.ig` Instagram | `.ardilla` `.eco` | `.bola` `.ppt` | `.cambio 100 usd clp` |
 | `.meme arriba \| abajo` | `.x` X | | `.encuesta` | `.calc` `.qr` |
-| `.ttp` `.attp` `.img` | `.dl` cualquiera | | `.stats` 🏆 | `.lang` `.ping` |
+| `.ttp` `.attp` `.estilos` `.img` | `.dl` cualquiera | | `.stats` 🏆 | `.lang` `.ping` |
 
 ---
 
@@ -173,6 +173,8 @@ Quien recibe el sticker lo toca para escuchar el sonido. Necesita una versión d
 | `.s byn` · `.s circulo` | Blanco y negro · sticker redondo |
 | `.meme Cuando el profe \| dice que no hay prueba` | Texto arriba y abajo sobre una foto o video |
 | `.ttp Hola` · `.attp Hola` | Sticker de texto · con colores que cambian 🌈 |
+| `.attp neon Hola` · `.attp fuego Hola` | Texto animado con un estilo: `escribir` ⌨️ `tambalear` 〰️ `neon` 💡 `arcoiris` 🌈 `latido` 💓 `rebote` 🏀 `temblor` 📳 `glitch` 📺 `fuego` 🔥 `aparecer` 🌫️ (en inglés: `type` `wobble` `neon` `rainbow` `pulse` `bounce` `shake` `glitch` `fire` `fade`) |
+| `.estilos` | Te manda una muestra de cada estilo para que elijas |
 
 ### 🎙️ Audio, juegos y herramientas
 
@@ -243,6 +245,7 @@ El bot puede conversar y entender pedidos con una IA que corre **en tu propio eq
 
 **Sin IA ya entiende pedidos simples** con palabras clave (español e inglés), si hay un archivo o un link:
 - un video con el comentario _"pásalo a sticker redondo"_ → `.s circulo`
+- _"hazme un sticker que diga hola con efecto neón"_ → `.attp neon hola` (este no necesita archivo)
 - respondiendo a un audio: _"voz de ardilla"_ → `.efecto ardilla`
 - _"descarga como documento https://vm.tiktok.com/…"_ → `.dl <link> doc`
 - después del menú de un archivo: _"hazlo boomerang"_ → `.s boomerang` sobre ese archivo
@@ -374,6 +377,7 @@ BOT_NUMBER=56912345678 bash iniciar.sh
 **AKX Bot** is a modular, bilingual (ES/EN) WhatsApp bot you host yourself on an Android phone (Termux) or a PC.
 
 - 🔊 Sound stickers from videos (`.s`), photos to stickers, stickers to photos (`.img`)
+- ✨ Animated text stickers in 10 styles: `.attp neon Hello`, `.attp fire Hi` (see them all with `.styles`)
 - 📥 Downloads from **TikTok, YouTube, Instagram and X** (video, MP3, quality, or straight to sticker)
 - 🌐 Each chat picks its language: `.lang en` / `.lang es`
 - 🧭 `.menu` with categories and examples, `.command help` for details, typo suggestions
