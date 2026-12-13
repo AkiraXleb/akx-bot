@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.5.2
+- 🎯 Menú según el archivo: si respondes con el número **citando** un menú (o el archivo), se usa ese y no el último que se abrió. Se recuerdan hasta 10 menús por chat
+
 ## 1.5.1
 - 🪞 **Chat contigo mismo:** si usas el bot en tu propio número, tus archivos en tu chat contigo mismo ya abren el menú "¿Qué quieres hacer?" y puedes elegir con el número. Lo que mandas a tus contactos sigue sin abrir el menú
 - 💬 Un archivo con el comentario "." (o un texto que no es un comando) también abre el menú

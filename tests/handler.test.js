@@ -1001,3 +1001,33 @@ test('chats que acepta una extensión (accepts/gate): sin menú por archivo; los
   await t.raw({ conversation: '.ping' }, { remoteJid: OTHER, participant: '1@lid', fromMe: true });
   assert.match(t.texts().at(-1), /Pong/);
 });
+
+test('respuesta con número que CITA un menú o un archivo usa ese, no el último menú abierto', async () => {
+  const filemenu = require('../core/filemenu');
+  const t = await setup();
+  await t.say('.akx on');
+  await t.raw({ videoMessage: { fileLength: 1000 } }, { id: 'VIDEO1' });
+  const videoMenuId = t.sent.at(-1).opts.messageId;
+  await t.raw({ imageMessage: {} }, { id: 'FOTO1' });
+  const fotoMenuId = t.sent.at(-1).opts.messageId;
+  assert.ok(videoMenuId && fotoMenuId && videoMenuId !== fotoMenuId);
+
+  // qué archivo y qué opción elige cada respuesta (sin ejecutar nada)
+  const P = PRIVATE;
+  assert.deepEqual(filemenu.pick(P, '3', videoMenuId).command, '.s boomerang');
+  assert.equal(filemenu.pick(P, '3', videoMenuId).msg.key.id, 'VIDEO1');
+  assert.equal(filemenu.pick(P, '3', 'VIDEO1').msg.key.id, 'VIDEO1'); // citando el video mismo
+  assert.equal(filemenu.pick(P, '3', fotoMenuId).command, '.s byn');
+  assert.equal(filemenu.pick(P, '3').msg.key.id, 'FOTO1');           // sin cita: el último menú
+  assert.equal(filemenu.pick(P, '3', 'OTRO'), null);                 // cita algo que no es un menú: nada
+  assert.equal(filemenu.pick(P, '5', fotoMenuId), null);             // la foto no tiene opción 5
+
+  if (!FF) return;
+  // "3" citando el menú del VIDEO → sticker boomerang del video (con sonido, va por relayMessage)
+  const reply = (text, stanzaId) => t.raw({ extendedTextMessage: { text, contextInfo: { stanzaId, quotedMessage: { conversation: 'x' } } } });
+  const stickersBefore = t.sent.filter((x) => x.content.sticker).length;
+  await reply('3', videoMenuId);
+  assert.equal(t.relayed.length, 1, 'debe hacer el sticker del video');
+  assert.equal(t.sent.filter((x) => x.content.sticker).length, stickersBefore, 'no debe hacer el sticker de la foto');
+  assert.ok(t.relayed[0].message.stickerMessage.audioMessage, 'con el sonido del video');
+});

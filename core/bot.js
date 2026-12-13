@@ -67,15 +67,19 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
     // o si es tu chat contigo mismo. Lo que tú mandas a tus contactos nunca abre el menú.
     const menuOk = !shared && config.FILE_MENU && chatStore.isActive(jid) && (!msg.key.fromMe || isSelfChat(rawSock, msg));
     if (!isCommand && menuOk) {
-      // ¿Respondió con el número de una opción? → se ejecuta ese comando sobre el archivo del menú
-      const choice = text.startsWith('.') ? null : filemenu.pick(jid, text);
+      // ¿Respondió con el número de una opción? → se ejecuta ese comando sobre el archivo del menú.
+      // Si la respuesta cita un mensaje (el menú o el archivo), se usa ese; si no, el último menú abierto.
+      const quotedId = m?.extendedTextMessage?.contextInfo?.stanzaId || null;
+      const choice = text.startsWith('.') ? null : filemenu.pick(jid, text, quotedId);
       if (choice) return dispatch(choice.msg, unwrap(choice.msg.message), choice.command);
       const media = filemenu.mediaOf(m);
       const options = media ? filemenu.optionsFor(media.type, media.node, commands.map) : [];
       if (options.length) {
-        filemenu.remember(jid, msg, options);
+        const entry = filemenu.remember(jid, msg, options);
         const t = makeT(null, lang, { bot: config.BOT_NAME });
-        return sock.sendMessage(jid, { text: filemenu.render(t, media.type, options) }, { quoted: msg });
+        const sent = await sock.sendMessage(jid, { text: filemenu.render(t, media.type, options) }, { quoted: msg });
+        entry.menuId = sent?.key?.id || null; // para reconocer las respuestas que citan este menú
+        return sent;
       }
     }
     if (!text.startsWith('.')) return;
