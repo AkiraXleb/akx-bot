@@ -70,6 +70,11 @@ module.exports = {
     // Fila de trabajos
     'queue.wait': '⏳ Estoy ocupado con otros pedidos. El tuyo está en la fila: puesto *{pos}*. Empiezo apenas se libere un lugar.',
     'queue.start': '▶️ ¡Tu turno! Ya estoy trabajando en tu pedido…',
+
+    // Pedidos con palabras e IA local
+    'ai.understood': '🤖 Entendí: *{cmd}*',
+    'ai.unknown': '🤖 Eso no lo sé hacer todavía. Escribe *.menu* para ver lo que puedo hacer.',
+    'ai.down': '🤖 La IA está apagada; los demás comandos siguen funcionando.',
   },
 
   en: {
@@ -141,5 +146,10 @@ module.exports = {
     // Job queue
     'queue.wait': '⏳ I\'m busy with other requests. Yours is in line: position *{pos}*. I\'ll start as soon as a spot frees up.',
     'queue.start': '▶️ Your turn! I\'m working on your request now…',
+
+    // Requests in words and local AI
+    'ai.understood': '🤖 Got it: *{cmd}*',
+    'ai.unknown': '🤖 I can\'t do that yet. Type *.menu* to see what I can do.',
+    'ai.down': '🤖 The AI is off; all the other commands still work.',
   },
 };

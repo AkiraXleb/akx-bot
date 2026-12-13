@@ -13,7 +13,11 @@ const stats = require('./stats');
 const reminders = require('./reminders');
 const extensions = require('./extensions');
 const filemenu = require('./filemenu');
-const { unwrap, getText, docFlag, asDocument } = require('./messages');
+const intent = require('./intent');
+const aichat = require('./aichat');
+const assistant = require('./assistant');
+const { extractUrl } = require('../lib/downloader');
+const { unwrap, getText, quotedText, docFlag, asDocument } = require('./messages');
 const { loadCommands, buildHelp, suggest } = require('./commands');
 const { makeT, lookup } = require('./i18n');
 
@@ -36,6 +40,14 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
   const langOf = (jid) => (chatStore.getLang && chatStore.getLang(jid)) || config.DEFAULT_LANG;
   jobs.setLimit(config.MAX_PARALLEL_JOBS);
   const own = ownMessages(baileys);
+  // "La IA está apagada": en modo conversación se avisa como mucho una vez cada 5 minutos por chat
+  const lastAiWarning = new Map();
+  const mayWarn = (jid) => {
+    const now = Date.now();
+    if (now - (lastAiWarning.get(jid) || 0) < 5 * 60 * 1000) return false;
+    lastAiWarning.set(jid, now);
+    return true;
+  };
 
   return async function handle(rawSock, msg) {
     if (!msg.message) return;
@@ -63,17 +75,29 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
     const name = (text.match(/^\.(\S+)/) || [])[1];
     const isCommand = Boolean(name && commands.map.has(name.toLowerCase()));
 
-    // Menú según el archivo: solo en chats privados con el bot activo, y solo si lo manda la otra persona
-    // o si es tu chat contigo mismo. Lo que tú mandas a tus contactos nunca abre el menú.
-    const menuOk = !shared && config.FILE_MENU && chatStore.isActive(jid) && (!msg.key.fromMe || isSelfChat(rawSock, msg));
-    if (!isCommand && menuOk) {
-      // ¿Respondió con el número de una opción? → se ejecuta ese comando sobre el archivo del menú.
-      // Si la respuesta cita un mensaje (el menú o el archivo), se usa ese; si no, el último menú abierto.
-      const quotedId = m?.extendedTextMessage?.contextInfo?.stanzaId || null;
-      const choice = text.startsWith('.') ? null : filemenu.pick(jid, text, quotedId);
+    // Mensajes sin comando: solo en chats privados con el bot activo, y solo si los manda la otra persona
+    // o si es tu chat contigo mismo. Lo que tú mandas a tus contactos nunca abre el menú ni le habla a la IA.
+    // (En los chats que acepta una extensión privada no hay nada de esto: ahí solo funcionan los comandos con punto.)
+    const privateOk = !shared && chatStore.isActive(jid) && (!msg.key.fromMe || isSelfChat(rawSock, msg));
+    if (!isCommand && privateOk) {
+      const quotedId = quotedIdOf(m);
+      const plain = Boolean(text) && !text.startsWith('.');
+      // 1) ¿Respondió con el número de una opción del menú? Si cita un mensaje (el menú o el archivo), se usa ese;
+      //    si no, el último menú abierto.
+      const choice = plain && config.FILE_MENU ? filemenu.pick(jid, text, quotedId) : null;
       if (choice) return dispatch(choice.msg, unwrap(choice.msg.message), choice.command);
       const media = filemenu.mediaOf(m);
-      const options = media ? filemenu.optionsFor(media.type, media.node, commands.map) : [];
+      if (plain) {
+        // 2) Pedidos con palabras, sin IA: "pásalo a sticker", "solo el audio", "descarga <link>"...
+        const target = mediaTarget(msg, m, quotedId);
+        const url = extractUrl(text) || extractUrl(quotedText(m));
+        const wanted = intent.detect({ text, media: target?.type, url });
+        if (wanted) return runSuggested(wanted.command, wanted.args, target, msg);
+        // 3) Modo conversación con la IA (".ia on"): los mensajes de texto van a la IA; los archivos, al menú
+        if (!media && aichat.isOn(jid)) return askAI(msg, m, text, true);
+      }
+      // 4) Menú según el archivo
+      const options = media && config.FILE_MENU ? filemenu.optionsFor(media.type, media.node, commands.map) : [];
       if (options.length) {
         const entry = filemenu.remember(jid, msg, options);
         const t = makeT(null, lang, { bot: config.BOT_NAME });
@@ -84,6 +108,58 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
     }
     if (!text.startsWith('.')) return;
     return dispatch(msg, m, text);
+
+    // ¿Sobre qué archivo se trabaja? El del mensaje, el citado, o el del menú abierto (citado o el último).
+    // → { msg, m, type } o null
+    function mediaTarget(msgX, mX, quotedId) {
+      const here = filemenu.mediaOf(mX);
+      if (here) return { msg: msgX, m: mX, type: here.type };
+      const quoted = filemenu.mediaOf(unwrap(contextOf(mX)?.quotedMessage));
+      if (quoted) return { msg: msgX, m: mX, type: quoted.type }; // los comandos buscan solos el archivo citado
+      if (shared) return null;
+      const e = filemenu.entry(jid, quotedId);
+      if (!e) return null;
+      const em = unwrap(e.msg.message);
+      return { msg: e.msg, m: em, type: filemenu.mediaOf(em)?.type || null };
+    }
+
+    // Ejecuta un comando que propuso la IA o las reglas sin IA. Solo comandos que existen (y no los bloqueados);
+    // avisa "🤖 Entendí: .s circulo" y lo corre por el camino normal (permisos, límite por minuto, chat activo...).
+    async function runSuggested(command, args, target, quoteMsg) {
+      const t = makeT(null, lang, { bot: config.BOT_NAME });
+      const cmd = commands.map.get(String(command || '').toLowerCase());
+      if (!cmd || assistant.BLOCKED.has(cmd.name)) {
+        return sock.sendMessage(jid, { text: t('ai.unknown') }, { quoted: quoteMsg });
+      }
+      const line = `.${cmd.name}${args ? ` ${args}` : ''}`;
+      await sock.sendMessage(jid, { text: t('ai.understood', { cmd: line }) }, { quoted: quoteMsg });
+      return dispatch(target?.msg || quoteMsg, target?.m || unwrap(quoteMsg.message), line);
+    }
+
+    // Le pregunta a la IA local. conversation = modo ".ia on" (con historial). Si la IA pide un comando, se ejecuta
+    // con runSuggested; si conversa, se manda su respuesta.
+    async function askAI(msgX, mX, question, conversation) {
+      const t = makeT(null, lang, { bot: config.BOT_NAME });
+      const say = (body) => sock.sendMessage(jid, { text: body }, { quoted: msgX });
+      if (!String(question || '').trim()) return;
+      const who = shared ? `${jid}|${senders[0]}` : jid;
+      if (!ratelimit.allow(`${who}|ia`, config.AI.perMinute)) return say(t('ratelimit'));
+      const target = mediaTarget(msgX, mX, quotedIdOf(mX));
+      const typing = typeof sock.sendPresenceUpdate === 'function';
+      if (typing) sock.sendPresenceUpdate('composing', jid).catch(() => {});
+      let res;
+      try {
+        res = await assistant.ask({ jid, text: question, lang, list: commands.list, conversation, mediaType: target?.type });
+      } catch (e) {
+        console.error('IA:', e.message);
+        if (conversation && !mayWarn(jid)) return; // no repetir el aviso en cada mensaje
+        return say(t('ai.down'));
+      } finally {
+        if (typing) sock.sendPresenceUpdate('paused', jid).catch(() => {});
+      }
+      if (res.command) return runSuggested(res.command, res.args, target, msgX);
+      return say(res.text);
+    }
 
     // Ejecuta ".comando argumentos" sobre msg (el mensaje que trae el archivo, si hay uno)
     async function dispatch(msg, m, text) {
@@ -154,6 +230,8 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
           baileys.downloadMediaMessage(target, 'buffer', {}, { logger: log, reuploadRequest: sock.updateMediaMessage }),
         tracked,
         stats,
+        // IA local: ctx.ai.ask('pregunta') responde (o ejecuta el comando que pida, ya validado). Lo usa .ia
+        ai: { ask: (question) => askAI(msg, m, question, false) },
       };
 
       // Ayuda de cada comando: ".s ayuda" / ".s help"
@@ -173,6 +251,11 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
     }
   };
 }
+
+// contextInfo de un mensaje (respuestas, citas) y el id del mensaje citado
+const contextOf = (m) => m?.extendedTextMessage?.contextInfo || m?.videoMessage?.contextInfo
+  || m?.imageMessage?.contextInfo || m?.audioMessage?.contextInfo || m?.stickerMessage?.contextInfo || null;
+const quotedIdOf = (m) => contextOf(m)?.stanzaId || null;
 
 // "56912345678:12@s.whatsapp.net" → "56912345678@s.whatsapp.net" (sin el número de dispositivo)
 const bareJid = (j) => (j ? `${String(j).split('@')[0].split(':')[0]}@${String(j).split('@')[1] || ''}` : null);

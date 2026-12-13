@@ -15,6 +15,9 @@ Corre en Windows (pm2, archivos de `windows/`) y en Android (Termux). El dueño 
 - `core/i18n.js` + `core/locales.js` textos generales ES/EN · `core/chats.js` chats activos e idioma por chat
 - `core/updater.js` auto-actualización (git ff-only, npm, yt-dlp) · `core/ratelimit.js` · `core/stats.js` · `core/reminders.js` · `core/extensions.js`
 - `core/jobs.js` fila de trabajos (`ctx.tracked`) · `core/filemenu.js` menú "¿Qué quieres hacer?" al mandar un archivo sin comando
+- `core/intent.js` pedidos con palabras SIN IA (palabras clave + archivo/link → comando)
+- IA local: `lib/ai.js` (Ollama, apagada por defecto, `config.AI`) · `core/assistant.js` (prompt, JSON `{"command","args"}`, `BLOCKED`) · `core/aichat.js` (`.ia on` e historial en `data/`) · `commands/ia.js`.
+  La IA solo PROPONE: `runSuggested` en `core/bot.js` valida el comando y lo corre con `dispatch`. Las pruebas usan un Ollama simulado (`fakeOllama`).
 - Comandos con `files: true` aceptan `doc` (primera o última palabra) y `ctx.send` convierte video/foto/audio en documento
 - `lib/converter.js` todo lo de ffmpeg (stickers, efectos, texto, voz) · `lib/stickers.js` · `lib/exif.js`
 - `lib/downloader.js` yt-dlp (TikTok/YouTube/Instagram/X) · `lib/download-command.js` fábrica de comandos de descarga
@@ -36,8 +39,9 @@ Corre en Windows (pm2, archivos de `windows/`) y en Android (Termux). El dueño 
 ## Plan (próximas versiones)
 - ✅ **v1.5 — experiencia (hecho en 1.5.0):** menú según el archivo recibido (mandas un video sin comando → "¿Qué quieres hacer? 1. Sticker 2. Audio…", respuesta con número),
   cola de trabajos con progreso ("⏳ 2 en espera"), `.doctor` (revisa ffmpeg/yt-dlp/node/espacio), opción de recibir resultados como documento.
-- **v1.6 — herramientas (solo ffmpeg/npm):** video `.comprimir 10mb` `.convertir` `.cortar 0:10 0:25` `.gif` `.frame 0:05`;
+- ✅ **v1.6 (hecho en 1.6.0):** pedidos con palabras sin IA + IA local opcional con Ollama (`.ia`).
+- **v1.7 — herramientas (solo ffmpeg/npm):** video `.comprimir 10mb` `.convertir` `.cortar 0:10 0:25` `.gif` `.frame 0:05`;
   audio `.normalizar` `.limpiar` `.silencios`; stickers `.pack` (varios de un video); imágenes `.tamaño` `.leerqr` `.info` `.privacidad`;
   PDF `.pdf` `.unirpdf` `.separarpdf` (pdf-lib).
-- Más adelante / opcional: OCR (Tesseract), quitar fondo (rembg), subtítulos (Whisper.cpp), IA local (Ollama/LM Studio) como extensiones.
+- Más adelante / opcional: OCR (Tesseract), quitar fondo (rembg), subtítulos (Whisper.cpp), LM Studio como alternativa a Ollama.
 - Descartado por ahora: Shazam (APIs de pago/no oficiales), Demucs, upscale/restauración con IA, `.unzip` (riesgo de seguridad).

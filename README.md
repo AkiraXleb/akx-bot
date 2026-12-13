@@ -29,6 +29,8 @@ Hecho por **AkiraXleb** con **Claude**.
 - ⏳ Fila de trabajos: si el bot está ocupado te dice tu puesto y te avisa cuando empieza
 - 🩺 `.doctor` revisa ffmpeg, yt-dlp, Node, espacio y memoria, y dice cómo arreglar lo que falle
 - 📄 Agrega `doc` a una descarga, `.mp3`, `.img` o `.efecto` para recibir el resultado como documento (sin compresión)
+- 🗣️ **Pide cosas con palabras**, sin comandos: manda un video con _"pásalo a sticker redondo"_ o escribe _"descarga https://…"_
+- 🤖 **IA local opcional** (`.ia`, con [Ollama](https://ollama.com)): conversa y, si le pides algo que el bot sabe hacer, lo hace
 - 📱 Corre en Android sin PC (Termux)
 - 🔒 Solo funciona en chats privados y solo donde lo actives con `.akx on`
 - 🚫 **Nunca** responde en grupos, comunidades, canales, estados ni listas de difusión
@@ -235,6 +237,38 @@ Usa [yt-dlp](https://github.com/yt-dlp/yt-dlp) y se hace pasar por Chrome (`--im
 3. Si la red sigue bloqueando tu conexión, exporta tus cookies de esa red (TikTok, YouTube, Instagram…) a un archivo `cookies.txt` (con una extensión como *Get cookies.txt LOCALLY*) y ponlo en la carpeta del bot. Se usa solo si existe y **nunca se sube a git** (está en `.gitignore`). No lo compartas: da acceso a tu sesión.
 4. Reinicia el bot.
 
+## 🤖 IA local (opcional)
+
+El bot puede conversar y entender pedidos con una IA que corre **en tu propio equipo** (nada sale a internet). Viene **apagada**.
+
+**Sin IA ya entiende pedidos simples** con palabras clave (español e inglés), si hay un archivo o un link:
+- un video con el comentario _"pásalo a sticker redondo"_ → `.s circulo`
+- respondiendo a un audio: _"voz de ardilla"_ → `.efecto ardilla`
+- _"descarga como documento https://vm.tiktok.com/…"_ → `.dl <link> doc`
+- después del menú de un archivo: _"hazlo boomerang"_ → `.s boomerang` sobre ese archivo
+
+Siempre avisa qué entendió (_🤖 Entendí: .s circulo_) antes de hacerlo.
+
+**Activar la IA (Ollama):**
+1. Instala Ollama: en PC desde [ollama.com/download](https://ollama.com/download); en Termux: `pkg install ollama` y luego `ollama serve &`
+2. Descarga un modelo. Recomendado: `ollama pull qwen3:4b-instruct` (unos 2.5 GB, buen español, responde sin "pensar" en voz alta). En celulares con poca memoria prueba uno más chico, como `ollama pull qwen3:1.7b`.
+3. En la carpeta del bot, en `config.local.json` (no se sube a GitHub), agrega:
+   ```json
+   { "ai": { "enabled": true, "url": "http://localhost:11434", "model": "qwen3:4b-instruct" } }
+   ```
+4. Reinicia el bot y escribe `.doctor`: debe decir _IA local: conectada_.
+
+**Usarla en WhatsApp:**
+| Comando | Qué hace |
+|---|---|
+| `.ia <pregunta>` | Responde una pregunta suelta |
+| `.ia on` | Modo conversación en ese chat: le escribes normal, sin punto (recuerda los últimos 12 mensajes) |
+| `.ia off` | Apaga el modo conversación |
+| `.ia olvidar` | Borra la conversación de ese chat |
+| `.ia` | Estado: si la IA está conectada y si el modo conversación está activo |
+
+**Seguridad:** la IA nunca ejecuta nada por su cuenta. Solo puede *proponer* un comando que exista en el bot; el bot lo valida y lo corre por el camino normal (chat activado, permisos, límite por minuto). No puede usar `.akx` ni `.ia`. La IA también tiene su propio límite por minuto, y si no responde a tiempo el bot avisa _"La IA está apagada; los demás comandos siguen funcionando"_. El modo conversación nunca le contesta a lo que tú mandas a tus contactos.
+
 ## 🔄 Actualizaciones automáticas
 
 Al iniciar, y luego cada 12 horas, el bot revisa solo:
@@ -344,6 +378,7 @@ BOT_NUMBER=56912345678 bash iniciar.sh
 - 🌐 Each chat picks its language: `.lang en` / `.lang es`
 - 🧭 `.menu` with categories and examples, `.command help` for details, typo suggestions
 - 🔒 Private chats only, and only where you type `.akx on`. **Never** in groups
+- 🗣️ Ask in plain words: send a video with _"make it a round sticker"_; optional **local AI** (`.ia`, with [Ollama](https://ollama.com)) that chats and runs bot commands for you (see *IA local* above)
 - 🧩 Every command is one file in `commands/`; see [CONTRIBUTING](CONTRIBUTING.md)
 
 **Quick start (PC):** install Node 20+ and Git, then `git clone https://github.com/AkiraXleb/akx-bot.git`, `cd akx-bot`, `npm install`, `npm start` and enter the bot's phone number to get the pairing code. Use a **secondary number**: the bot relies on an unofficial library, so use it at your own risk. The Spanish sections above have the full guide (Termux, cookies, auto-update, creating your own command).

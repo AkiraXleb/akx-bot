@@ -67,6 +67,15 @@ function remember(jid, msg, options, now = Date.now()) {
   return entry;
 }
 
+// El menú vigente al que se refiere un mensaje: el que cita (por el menú o por el archivo) o, sin cita, el último.
+// Lo usan los números y también los pedidos con palabras ("hazlo redondo") para saber sobre qué archivo trabajar.
+function entry(jid, quotedId = null, now = Date.now()) {
+  const list = alive(pending.get(jid), now);
+  if (list.length) pending.set(jid, list); else pending.delete(jid);
+  if (!quotedId) return list.at(-1) || null;
+  return list.find((e) => e.menuId === quotedId || e.msg.key.id === quotedId) || null;
+}
+
 // "2", " 2 ", "2️⃣" → 2 ; cualquier otra cosa → null
 function parseChoice(text) {
   const x = String(text || '').replace(/️|⃣/g, '').trim();
@@ -79,11 +88,7 @@ function parseChoice(text) {
 function pick(jid, text, quotedId = null, now = Date.now()) {
   const n = parseChoice(text);
   if (n === null) return null;
-  const list = alive(pending.get(jid), now);
-  if (list.length) pending.set(jid, list); else pending.delete(jid);
-  const p = quotedId
-    ? list.find((e) => e.menuId === quotedId || e.msg.key.id === quotedId)
-    : list.at(-1);
+  const p = entry(jid, quotedId, now);
   const opt = p && p.options[n - 1];
   if (!opt) return null;
   return { msg: p.msg, command: `.${opt[0]}` };
@@ -92,4 +97,4 @@ function pick(jid, text, quotedId = null, now = Date.now()) {
 const forget = (jid) => pending.delete(jid);
 const reset = () => pending.clear(); // para las pruebas
 
-module.exports = { mediaOf, optionsFor, render, remember, pick, parseChoice, forget, reset, TTL_MS };
+module.exports = { mediaOf, optionsFor, render, remember, pick, entry, parseChoice, forget, reset, TTL_MS };

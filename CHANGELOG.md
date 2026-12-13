@@ -1,5 +1,11 @@
 # Cambios / Changelog
 
+## 1.6.0
+- 🗣️ **Pedidos con palabras, sin IA** (`core/intent.js`): _"pásalo a sticker redondo"_ con un video → `.s circulo`; _"solo el audio"_ → `.mp3`; _"descarga <link>"_ → `.dl`. Funciona con el archivo del mensaje, el citado o el del último menú, y avisa _"🤖 Entendí: …"_
+- 🤖 **IA local opcional con Ollama** (`.ia`, apagada por defecto, se activa en `config.local.json`): `.ia pregunta`, modo conversación `.ia on`/`.ia off` con historial corto por chat, `.ia olvidar`
+- 🔐 La IA solo propone comandos (JSON); el bot los valida y los corre por el enrutador normal. No puede usar `.akx` ni `.ia`, tiene límite por minuto y tiempo máximo; si no responde: _"La IA está apagada; los demás comandos siguen funcionando"_
+- 🩺 `.doctor` dice si la IA local está conectada y con qué modelo
+
 ## 1.5.2
 - 🎯 Menú según el archivo: si respondes con el número **citando** un menú (o el archivo), se usa ese y no el último que se abrió. Se recuerdan hasta 10 menús por chat
 

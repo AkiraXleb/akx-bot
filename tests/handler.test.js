@@ -40,6 +40,7 @@ function memoryChats() {
 async function setup(extra = {}) {
   require('../core/ratelimit').reset();
   require('../core/filemenu').reset();
+  require('../core/aichat').reset();
   const real = await loadBaileys();
   const baileys = { ...real, downloadMediaMessage: async () => fs.readFileSync(extra.file || VIDEO) };
   const sent = [];
@@ -1030,4 +1031,285 @@ test('respuesta con número que CITA un menú o un archivo usa ese, no el últim
   assert.equal(t.relayed.length, 1, 'debe hacer el sticker del video');
   assert.equal(t.sent.filter((x) => x.content.sticker).length, stickersBefore, 'no debe hacer el sticker de la foto');
   assert.ok(t.relayed[0].message.stickerMessage.audioMessage, 'con el sonido del video');
+});
+
+// ---------- pedidos con palabras (sin IA) e IA local con un Ollama simulado ----------
+const http = require('http');
+
+// Un Ollama de mentira en 127.0.0.1: reply(último mensaje del usuario, pedido) → texto | { text, delay }
+async function fakeOllama(reply) {
+  const calls = [];
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => { body += d; });
+    req.on('end', async () => {
+      if (req.url === '/api/tags') return res.end(JSON.stringify({ models: [{ name: 'modelo-prueba:latest' }] }));
+      if (req.url !== '/api/chat') { res.statusCode = 404; return res.end(); }
+      const j = JSON.parse(body);
+      calls.push(j);
+      let r = await reply(j.messages.at(-1).content, j);
+      if (typeof r === 'string') r = { text: r };
+      if (r.delay) await new Promise((ok) => setTimeout(ok, r.delay));
+      if (!res.destroyed) res.end(JSON.stringify({ model: j.model, message: { role: 'assistant', content: r.text }, done: true }));
+    });
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  return {
+    url: `http://127.0.0.1:${server.address().port}`,
+    calls,
+    close: () => new Promise((ok) => { server.closeAllConnections?.(); server.close(ok); }),
+  };
+}
+
+// Corre fn con la IA apuntando al Ollama simulado (y la deja como estaba)
+async function withAI(reply, fn, extra = {}) {
+  const config = require('../config');
+  const old = { ...config.AI };
+  const o = await fakeOllama(reply);
+  Object.assign(config.AI, { enabled: true, url: o.url, model: 'modelo-prueba', timeoutMs: 3000, perMinute: 100, history: 12 }, extra);
+  try { await fn(o); } finally { Object.assign(config.AI, old); await o.close(); }
+}
+async function withoutAI(fn) {
+  const config = require('../config');
+  const old = config.AI.enabled;
+  config.AI.enabled = false;
+  try { await fn(); } finally { config.AI.enabled = old; }
+}
+
+test('reglas sin IA: palabras + archivo o link → comando', () => {
+  const { detect } = require('../core/intent');
+  const d = (text, media, url) => detect({ text, media, url });
+  assert.deepEqual(d('pásalo a sticker', 'videoMessage'), { command: 's', args: '' });
+  assert.deepEqual(d('Hazlo REDONDO', 'imageMessage'), { command: 's', args: 'circulo' });
+  assert.deepEqual(d('sticker boomerang sin sonido', 'videoMessage'), { command: 's', args: 'boomerang mudo' });
+  assert.deepEqual(d('make it a round sticker', 'videoMessage'), { command: 's', args: 'circulo' });
+  assert.deepEqual(d('solo el audio', 'videoMessage'), { command: 'mp3', args: '' });
+  assert.deepEqual(d('voz de ardilla', 'audioMessage'), { command: 'efecto', args: 'ardilla' });
+  assert.deepEqual(d('pásalo a foto', 'stickerMessage'), { command: 'img', args: '' });
+  assert.deepEqual(d('descárgalo como documento', null, 'https://vm.tiktok.com/x'), { command: 'dl', args: 'https://vm.tiktok.com/x doc' });
+  assert.deepEqual(d('hazlo sticker', null, 'https://youtu.be/a'), { command: 'dl', args: 'https://youtu.be/a s' });
+  assert.equal(d('hola, ¿cómo estás?', 'videoMessage'), null);
+  assert.equal(d('quiero un sticker', null), null, 'sin archivo ni link no adivina');
+  assert.equal(d('mira este video', null, 'https://youtu.be/a'), null);
+  assert.equal(d('descarga esto', null, 'https://evil.com/x'), null);
+});
+
+test('pedidos con palabras funcionan sin IA: avisan "Entendí" y usan el archivo del mensaje, el citado o el del menú', async () => {
+  await withoutAI(async () => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.raw({ videoMessage: { caption: 'pásalo a sticker redondo', fileLength: 1000 } });
+    assert.ok(t.texts().some((x) => /Entendí: \*\.s circulo\*/.test(x)));
+    if (FF) assert.equal(t.relayed.length, 1, 'sticker redondo con sonido');
+    // archivo sin texto → menú; luego "hazlo boomerang" (sin número) usa ese archivo
+    await t.raw({ videoMessage: { fileLength: 1000 } }, { id: 'VID2' });
+    assert.match(t.texts().at(-1), /Qué quieres hacer/);
+    await t.say('hazlo boomerang');
+    assert.ok(t.texts().some((x) => /Entendí: \*\.s boomerang\*/.test(x)));
+    if (FF) assert.equal(t.relayed.length, 2);
+    // charla normal sin IA: no responde nada
+    const n = t.sent.length;
+    await t.say('jaja qué bueno');
+    assert.equal(t.sent.length, n);
+    // lo que tú mandas a otro contacto no se interpreta
+    await t.raw({ videoMessage: { caption: 'pásalo a sticker' } }, { fromMe: true });
+    assert.equal(t.sent.length, n);
+  });
+});
+
+test('.ia pregunta: responde sin <think> y con negrita de WhatsApp; sin IA avisa que está apagada', async () => {
+  await withAI((q) => `<think>pensando en "${q}"</think>Un **agujero negro** es una región del espacio.`, async (o) => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.ia ¿qué es un agujero negro?');
+    assert.equal(t.texts().at(-1), 'Un *agujero negro* es una región del espacio.');
+    const sys = o.calls[0].messages[0];
+    assert.equal(sys.role, 'system');
+    assert.match(sys.content, /responde SOLO con un JSON/);
+    assert.match(sys.content, /- s: /, 'le pasa la lista de comandos');
+    assert.doesNotMatch(sys.content, /- (akx|ia): /, 'sin los comandos bloqueados');
+    assert.equal(o.calls[0].messages.length, 2, 'respuesta suelta: sin historial');
+    await t.say('.lang en');
+    await t.say('.ia hello');
+    assert.match(o.calls.at(-1).messages[0].content, /reply in English[\s\S]*Commands:/);
+  });
+  await withoutAI(async () => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.ia hola');
+    assert.match(t.texts().at(-1), /La IA está apagada; los demás comandos siguen funcionando/);
+    await t.say('.ping');
+    assert.match(t.texts().at(-1), /Pong/);
+  });
+});
+
+test('modo conversación: .ia on, historial corto por chat, .ia olvidar y .ia off', async () => {
+  let n = 0;
+  await withAI(() => `respuesta ${++n}`, async (o) => {
+    const aichat = require('../core/aichat');
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('hola'); // sin modo conversación: nada
+    assert.equal(o.calls.length, 0);
+    await t.say('.ia on');
+    assert.match(t.texts().at(-1), /Modo conversación activado/);
+    for (let i = 1; i <= 8; i++) await t.say(`mensaje ${i}`);
+    assert.equal(t.texts().at(-1), 'respuesta 8');
+    assert.equal(aichat.history(PRIVATE).length, 12, 'guarda solo los últimos 12');
+    const last = o.calls.at(-1).messages;
+    assert.equal(last.length, 1 + 12 + 1, 'sistema + historial + pregunta');
+    assert.equal(last.at(-1).content, 'mensaje 8');
+    await t.say('.ia');
+    assert.match(t.texts().at(-1), /conectada ✅[\s\S]*Modo conversación aquí:\* activado/);
+    await t.say('.ia olvidar');
+    assert.equal(aichat.history(PRIVATE).length, 0);
+    await t.say('.ia off');
+    const calls = o.calls.length;
+    await t.say('sigues ahí?');
+    assert.equal(o.calls.length, calls, 'apagado: ya no va a la IA');
+  });
+});
+
+test('la IA propone comandos: se valida, avisa "Entendí" y corre por el enrutador; inventados o bloqueados no', async () => {
+  const answers = {
+    'tira un dado': '{"command":"dado","args":""}',
+    'hackea la nasa': '{"command":"hackear","args":"nasa"}',
+    'apágate': '{"command":"akx","args":"off"}',
+    'dime un número': '<think>uso el dado</think>```json\n{"command":".DADO","args":"20"}\n```',
+    'hazlo redondo': '{"command":"s","args":"circulo"}',
+  };
+  await withAI((q) => answers[q] || 'no sé', async () => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.ia on');
+    await t.say('tira un dado');
+    assert.match(t.texts().at(-2), /Entendí: \*\.dado\*/);
+    assert.match(t.texts().at(-1), /🎲/);
+    await t.say('hackea la nasa');
+    assert.match(t.texts().at(-1), /no lo sé hacer/);
+    await t.say('apágate');
+    assert.match(t.texts().at(-1), /no lo sé hacer/);
+    assert.ok(t.store.isActive(PRIVATE), 'la IA no puede apagar el bot');
+    await t.say('dime un número');
+    assert.match(t.texts().at(-2), /Entendí: \*\.dado 20\*/);
+    // con un archivo en el menú, el comando de la IA se aplica a ese archivo
+    await t.raw({ videoMessage: { fileLength: 1000 } });
+    await t.say('hazlo redondo');
+    assert.ok(t.texts().some((x) => /Entendí: \*\.s circulo\*/.test(x)));
+    if (FF) assert.equal(t.relayed.length, 1, 'sticker del video del menú');
+  });
+});
+
+test('la IA respeta el límite por minuto de los comandos pesados', async () => {
+  const config = require('../config');
+  const old = config.RATE_LIMIT_PER_MIN;
+  config.RATE_LIMIT_PER_MIN = 1;
+  try {
+    await withAI(() => '{"command":"mp3","args":""}', async () => {
+      const t = await setup();
+      await t.say('.akx on');
+      await t.say('.mp3'); // gasta el único del minuto
+      await t.say('.ia pásame el audio');
+      assert.match(t.texts().at(-1), /muy rápido/);
+    });
+  } finally { config.RATE_LIMIT_PER_MIN = old; }
+});
+
+test('modo conversación: no habla con lo que mandas a otros contactos; en tu chat contigo mismo sí', async () => {
+  await withAI(() => 'hola 👋', async (o) => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.ia on');
+    await t.say('nos vemos mañana', { fromMe: true }); // tú escribiéndole a tu contacto
+    assert.equal(o.calls.length, 0);
+    await t.say('.akx on', { jid: SELF, fromMe: true });
+    await t.say('.ia on', { jid: SELF, fromMe: true });
+    await t.say('hola', { jid: SELF, fromMe: true });
+    assert.equal(t.texts().at(-1), 'hola 👋');
+    assert.equal(o.calls.length, 1);
+    // un archivo con texto que no es un pedido → menú, no IA
+    await t.raw({ videoMessage: { caption: 'mira esto' } });
+    assert.match(t.texts().at(-1), /Qué quieres hacer/);
+    assert.equal(o.calls.length, 1);
+  });
+});
+
+test('chats que acepta una extensión: sin modo conversación ni pedidos sin punto; ".ia pregunta" sí', async () => {
+  await withAI(() => 'respuesta', async (o) => {
+    const ext = { accepts: (j) => j === OTHER_CHAT, gate: () => ({ allow: true, isOwner: false }) };
+    const t = await setup({ ext });
+    t.store.enable(OTHER_CHAT);
+    const from = { remoteJid: OTHER_CHAT, participant: '56911111111@s.whatsapp.net' };
+    await t.raw({ conversation: '.ia on' }, from);
+    assert.match(t.texts().at(-1), /respondo solo con \*\.ia tu pregunta\*/);
+    await t.raw({ conversation: 'hola bot' }, from);
+    await t.raw({ videoMessage: { caption: 'pásalo a sticker' } }, from);
+    assert.equal(o.calls.length, 0);
+    assert.equal(t.sent.length, 1, 'solo respondió el aviso de ".ia on"');
+    await t.raw({ conversation: '.ia hola' }, from);
+    assert.equal(t.texts().at(-1), 'respuesta');
+  });
+});
+
+test('IA caída o lenta: avisa que está apagada (en conversación, una vez cada 5 minutos)', async () => {
+  await withAI(() => ({ text: 'tarde', delay: 800 }), async () => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.ia hola');
+    assert.match(t.texts().at(-1), /La IA está apagada/);
+  }, { timeoutMs: 150 });
+  const config = require('../config');
+  const old = { ...config.AI };
+  Object.assign(config.AI, { enabled: true, url: 'http://127.0.0.1:9', timeoutMs: 2000 }); // nadie escucha ahí
+  try {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.ia on');
+    assert.match(t.texts().at(-1), /Modo conversación activado[\s\S]*La IA está apagada/);
+    const n = t.sent.length;
+    await t.say('hola');
+    await t.say('¿sigues?');
+    assert.equal(t.sent.length, n + 1, 'un solo aviso');
+    assert.match(t.texts().at(-1), /La IA está apagada/);
+  } finally { Object.assign(config.AI, old); }
+});
+
+test('límite por minuto de la IA', async () => {
+  await withAI(() => 'ok', async () => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.ia uno');
+    await t.say('.ia dos');
+    assert.equal(t.texts().at(-1), 'ok');
+    await t.say('.ia tres');
+    assert.match(t.texts().at(-1), /muy rápido/);
+  }, { perMinute: 2 });
+});
+
+test('.doctor muestra si la IA local está conectada y qué modelo', async () => {
+  await withAI(() => 'ok', async () => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.doctor');
+    assert.match(t.texts().at(-1), /✅ IA local: conectada · modelo modelo-prueba/);
+  });
+  await withoutAI(async () => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.doctor');
+    assert.match(t.texts().at(-1), /ℹ️ IA local: apagada/);
+  });
+});
+
+test('stripThink y lectura del JSON de comando', () => {
+  const { stripThink } = require('../lib/ai');
+  const { parseCommand } = require('../core/assistant');
+  assert.equal(stripThink('<think>a\nb</think>\nHola'), 'Hola');
+  assert.equal(stripThink('razono...</think>Hola'), 'Hola');
+  assert.equal(stripThink('Hola<think>se cortó'), 'Hola');
+  assert.deepEqual(parseCommand('{"command":"s","args":"circulo"}'), { command: 's', args: 'circulo' });
+  assert.deepEqual(parseCommand('<think>x</think> {"command":".YT","args":"  mp3   https://youtu.be/a "}'), { command: 'yt', args: 'mp3 https://youtu.be/a' });
+  assert.equal(parseCommand('Claro, uso {"command":"s"} para eso'), null, 'si conversa, no es un comando');
+  assert.equal(parseCommand('{"command":"rm -rf /"}'), null);
+  assert.equal(parseCommand('{"cmd":"s"}'), null);
 });

@@ -62,7 +62,7 @@ module.exports = {
 
 *¿Cómo se usa?*
 1️⃣ Escribe *.doctor*
-2️⃣ Te digo si está bien: Node.js, ffmpeg (stickers y audio), yt-dlp (descargas), espacio y memoria.
+2️⃣ Te digo si está bien: Node.js, ffmpeg (stickers y audio), yt-dlp (descargas), espacio, memoria y la IA local.
 3️⃣ Si algo tiene ⚠️, debajo te digo qué escribir para arreglarlo (en el equipo donde corre el bot).`,
       title: '🩺 *Revisión del bot*',
       node: 'Node.js {v}',
@@ -81,6 +81,10 @@ module.exports = {
       cookiesYes: 'sí (para YouTube/Instagram con sesión)',
       cookiesNo: 'no hay (solo hace falta si YouTube o Instagram piden iniciar sesión)',
       queue: 'Trabajos: {running} en curso, {waiting} en fila (máx {limit} a la vez)',
+      aiOff: 'IA local: apagada (se activa en config.local.json, mira el README)',
+      aiOk: 'IA local: conectada · modelo {model}',
+      aiNoModel: 'IA local: Ollama responde pero falta el modelo {model}. Escribe: *ollama pull {model}*',
+      aiDown: 'IA local: no responde en {url}. Abre Ollama (o escribe *ollama serve*)',
       allGood: '✅ *Todo bien.*',
       issues: '⚠️ *Hay {n} cosa(s) que revisar.* Lo que hay que escribir va en la consola del equipo donde corre el bot.',
     },
@@ -91,7 +95,7 @@ module.exports = {
 
 *How do I use it?*
 1️⃣ Type *.doctor*
-2️⃣ I tell you if these are OK: Node.js, ffmpeg (stickers and audio), yt-dlp (downloads), disk space and memory.
+2️⃣ I tell you if these are OK: Node.js, ffmpeg (stickers and audio), yt-dlp (downloads), disk space, memory and the local AI.
 3️⃣ If something has ⚠️, I tell you what to type to fix it (on the machine running the bot).`,
       title: '🩺 *Bot check-up*',
       node: 'Node.js {v}',
@@ -110,6 +114,10 @@ module.exports = {
       cookiesYes: 'yes (for YouTube/Instagram with a login)',
       cookiesNo: 'none (only needed if YouTube or Instagram ask for a login)',
       queue: 'Jobs: {running} running, {waiting} waiting (max {limit} at a time)',
+      aiOff: 'Local AI: off (turn it on in config.local.json, see the README)',
+      aiOk: 'Local AI: connected · model {model}',
+      aiNoModel: 'Local AI: Ollama answers but model {model} is missing. Type: *ollama pull {model}*',
+      aiDown: 'Local AI: not answering at {url}. Open Ollama (or type *ollama serve*)',
       allGood: '✅ *All good.*',
       issues: '⚠️ *{n} thing(s) to check.* What to type goes in the console of the machine running the bot.',
     },
@@ -171,6 +179,13 @@ module.exports = {
     const hasCookies = fs.existsSync(path.join(__dirname, '..', 'cookies.txt'));
     info('cookies', { state: t(hasCookies ? 'cookiesYes' : 'cookiesNo') });
     info('queue', jobs.status());
+
+    // IA local (opcional): solo cuenta como problema si está activada y no responde
+    const st = await require('../lib/ai').status();
+    if (!st.enabled) info('aiOff');
+    else if (!st.ok) bad('aiDown', st);
+    else if (!st.hasModel) bad('aiNoModel', st);
+    else ok('aiOk', st);
 
     await ctx.reply(`${t('title')}\n\n${lines.join('\n')}\n\n${problems ? t('issues', { n: problems }) : t('allGood')}`);
   },

@@ -19,4 +19,16 @@ module.exports = {
   RATE_LIMIT_PER_MIN: 8,              // trabajos pesados (stickers, descargas...) por chat y por minuto
   MAX_PARALLEL_JOBS: Number(process.env.AKX_JOBS) || 2, // trabajos pesados a la vez (los demás esperan en fila)
   FILE_MENU: process.env.AKX_FILE_MENU !== '0', // si mandan un archivo sin comando, preguntar "¿Qué quieres hacer?"
+
+  // IA local con Ollama (comando .ia). APAGADA por defecto. Se activa en config.local.json:
+  //   { "ai": { "enabled": true, "url": "http://localhost:11434", "model": "qwen3:4b-instruct" } }
+  // (o con las variables AKX_AI=1, AKX_AI_URL, AKX_AI_MODEL)
+  AI: {
+    enabled: process.env.AKX_AI ? process.env.AKX_AI === '1' : Boolean(local.ai?.enabled),
+    url: process.env.AKX_AI_URL || local.ai?.url || 'http://localhost:11434',
+    model: process.env.AKX_AI_MODEL || local.ai?.model || 'qwen3:4b-instruct',
+    timeoutMs: Number(local.ai?.timeoutMs) || 90000, // en un celular o PC sin tarjeta gráfica puede tardar
+    history: Number(local.ai?.history) || 12,         // mensajes que recuerda por chat en modo conversación
+    perMinute: Number(local.ai?.perMinute) || 6,      // preguntas a la IA por chat y por minuto
+  },
 };
