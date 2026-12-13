@@ -118,18 +118,20 @@ Escribe **`.menu`** en el chat para ver todo agrupado por categorías, y **`.<co
 
 ### 🎬 Stickers (`.s`)
 
-Manda un video (o responde a uno) con:
+Manda un video o una foto y en el comentario escribe `.s` (o responde a uno con `.s`):
 
 | Comando | Qué hace |
 |---|---|
 | `.s` | Sticker con sonido (5 s, recortado al centro) |
-| `.s fit` | Video entero, con bordes |
+| `.s izq` · `.s der` · `.s arriba` · `.s abajo` | **Qué parte del video se queda** al recortarlo a cuadrado (por defecto, el centro) |
+| `.s x30` · `.s y70` | Punto exacto: 30% desde la izquierda / 70% desde arriba (0 a 100) |
+| `.s fit` | Video entero, sin recortar, con bordes |
 | `.s 3-8` | Del segundo 3 al 8 (máx 10 s) |
 | `.s hd` | Más fluido (hasta 1 MB; puede no verse en algunos celulares) |
 | `.s mudo` | Sin sonido |
 | `.s mp4` | Además manda el MP4 512×512 |
 | `.s Gato bailando` | Le pone nombre al sticker |
-| `.s hd 0-8 Gato bailando` | Todo combinado (**el nombre va al final**) |
+| `.s izq 2-6 hd Mi gato` | Todo combinado (**el nombre va al final**) |
 | `.s ayuda` | Muestra la ayuda |
 
 Quien recibe el sticker lo toca para escuchar el sonido. Necesita una versión de WhatsApp que ya tenga los stickers con sonido; si no, le llega como sticker normal.

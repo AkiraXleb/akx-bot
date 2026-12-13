@@ -111,14 +111,14 @@ test('.s ayuda muestra la ayuda del comando', async () => {
   const t = await setup();
   await t.say('.akx on');
   await t.say('.s ayuda');
-  assert.match(t.texts().at(-1), /Stickers con sonido/);
+  assert.match(t.texts().at(-1), /Hacer un sticker/);
 });
 
 test('.s sin video responde con la ayuda', async () => {
   const t = await setup();
   await t.say('.akx on');
   await t.say('.s');
-  assert.match(t.texts().at(-1), /Manda un video/);
+  assert.match(t.texts().at(-1), /Hacer un sticker/);
 });
 
 test('.s con video manda UN sticker con el audio adentro', { skip: !FF && 'no hay ffmpeg' }, async () => {
@@ -211,10 +211,10 @@ test('.menu muestra categorías en español por defecto y en inglés tras .lang 
   assert.match(en, /DOWNLOADS/);
   assert.doesNotMatch(en, /DESCARGAS/);
   await t.say('.yt help');
-  assert.match(t.texts().at(-1), /I send you the video/);
+  assert.match(t.texts().at(-1), /How do I use it/);
   await t.say('.lang es');
   await t.say('.yt ayuda');
-  assert.match(t.texts().at(-1), /te mando el video/);
+  assert.match(t.texts().at(-1), /¿Cómo se usa\?/);
 });
 
 test('el idioma es por chat', async () => {
@@ -466,4 +466,49 @@ test('el repo no contiene datos personales (números, correos)', () => {
       assert.ok(/^(569?12345678|56900000000|56911111111|56955555555|5491122334455|1234567890)$/.test(n), `número real en ${f}: ${n}`);
     }
   }
+});
+
+test('el menú trae una guía "empieza aquí" en cada idioma', async () => {
+  const t = await setup();
+  await t.say('.akx on');
+  await t.say('.ayuda');
+  assert.match(t.texts().at(-1), /EMPIEZA AQUÍ[\s\S]*\.s[\s\S]*\.dl[\s\S]*\.yt mp3/);
+  await t.say('.lang en');
+  await t.say('.help');
+  assert.match(t.texts().at(-1), /START HERE/);
+});
+
+test('parseArgs: posición del recorte (izq, der, arriba, abajo, x30, y70, centro)', () => {
+  const { parseArgs } = require('../lib/stickers');
+  assert.deepEqual([parseArgs('').px, parseArgs('').py], [0.5, 0.5]);
+  assert.equal(parseArgs('izq').px, 0);
+  assert.equal(parseArgs('derecha').px, 1);
+  assert.equal(parseArgs('left').px, 0);
+  assert.equal(parseArgs('arriba').py, 0);
+  assert.equal(parseArgs('bottom').py, 1);
+  assert.equal(parseArgs('x30').px, 0.3);
+  assert.equal(parseArgs('y70').py, 0.7);
+  assert.equal(parseArgs('x999').px, 1);
+  const o = parseArgs('izq 2-6 hd Mi gato');
+  assert.equal(o.px, 0); assert.equal(o.start, 2); assert.equal(o.hd, true); assert.equal(o.name, 'Mi gato');
+  assert.equal(parseArgs('izq').mode, 'crop');
+  assert.equal(parseArgs('Gato izq').name, 'Gato izq'); // una vez que empieza el nombre, todo es nombre
+});
+
+test('el recorte de verdad se queda con el lado pedido', { skip: !FF && 'no hay ffmpeg' }, async () => {
+  const { imageToStaticWebp } = require('../lib/converter');
+  const WIDE = path.join(tmp, 'wide.png');
+  // 800x400: mitad izquierda roja, mitad derecha azul
+  spawnSync(FF, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=red:s=400x400', '-f', 'lavfi', '-i', 'color=blue:s=400x400',
+    '-filter_complex', 'hstack', '-frames:v', '1', WIDE]);
+  const centerPixel = async (opts) => {
+    const webp = await imageToStaticWebp(fs.readFileSync(WIDE), opts);
+    const f = path.join(tmp, 'c.webp'); fs.writeFileSync(f, webp);
+    const r = spawnSync(FF, ['-loglevel', 'error', '-i', f, '-vf', 'crop=8:8:252:252,scale=1:1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+    return [...r.stdout.slice(0, 3)];
+  };
+  const left = await centerPixel({ px: 0, py: 0.5 });
+  const right = await centerPixel({ px: 1, py: 0.5 });
+  assert.ok(left[0] > 200 && left[2] < 60, `izq debería ser rojo: ${left}`);
+  assert.ok(right[2] > 200 && right[0] < 60, `der debería ser azul: ${right}`);
 });

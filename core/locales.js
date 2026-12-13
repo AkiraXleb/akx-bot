@@ -3,9 +3,10 @@
 module.exports = {
   es: {
     'menu.title': '*{bot}* 🤖',
-    'menu.subtitle': '_Solo funciona en chats privados donde lo activaste._',
+    'menu.subtitle': '_Hago stickers y descargo videos. Solo funciono en chats privados donde me activaste._',
+    'menu.quick': '👉 *EMPIEZA AQUÍ*\n1️⃣ *Sticker:* manda un video o foto y, en el mismo mensaje (donde dice _"Añade un comentario"_), escribe *.s*\n2️⃣ *Descargar un video:* escribe *.dl* y pega el link (TikTok, YouTube, Instagram o X)\n3️⃣ *Solo el audio:* escribe *.yt mp3* y pega el link\n\n📖 *Lista completa de comandos:*',
     'menu.example': 'Ej:',
-    'menu.footer': '💡 Detalles de un comando: *.comando ayuda* (ej: *.yt ayuda*)\n🌐 Idioma: *.lang en* → English',
+    'menu.footer': '❓ ¿No entiendes un comando? Escribe su nombre y *ayuda*, y te explico paso a paso. Ej: *.s ayuda*\n🌐 Idioma: *.lang en* → English',
     'cat.bot': '🤖 *BOT*',
     'cat.sticker': '🎬 *STICKERS*',
     'cat.download': '📥 *DESCARGAS*',
@@ -48,9 +49,10 @@ module.exports = {
 
   en: {
     'menu.title': '*{bot}* 🤖',
-    'menu.subtitle': '_Works only in private chats where you turned it on._',
+    'menu.subtitle': '_I make stickers and download videos. I only work in private chats where you turned me on._',
+    'menu.quick': '👉 *START HERE*\n1️⃣ *Sticker:* send a video or photo and, in the same message (where it says _"Add a caption"_), type *.s*\n2️⃣ *Download a video:* type *.dl* and paste the link (TikTok, YouTube, Instagram or X)\n3️⃣ *Audio only:* type *.yt mp3* and paste the link\n\n📖 *Full list of commands:*',
     'menu.example': 'e.g.',
-    'menu.footer': '💡 Details of a command: *.command help* (e.g. *.yt help*)\n🌐 Language: *.lang es* → Español',
+    'menu.footer': '❓ Don\'t get a command? Type its name and *help*, and I\'ll explain step by step. e.g. *.s help*\n🌐 Language: *.lang es* → Español',
     'cat.bot': '🤖 *BOT*',
     'cat.sticker': '🎬 *STICKERS*',
     'cat.download': '📥 *DOWNLOADS*',

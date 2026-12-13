@@ -8,47 +8,71 @@ module.exports = {
   i18n: {
     es: {
       summary: 'Convierte un video (con sonido 🔊) o una foto en sticker',
-      example: '.s 0-5 Gato bailando  (junto a un video o foto)',
-      help: `*.s* — Stickers con sonido 🎬➡️🏷️
-Manda un video o una foto (o responde a uno) con:
+      example: 'manda un video con el texto  .s',
+      help: `*.s* — Hacer un sticker 🎬
 
-• *.s* → sticker recortado al centro
-• *.s fit* → video entero con bordes
-• *.s 3* → empieza en el segundo 3
-• *.s 3-8* → del segundo 3 al 8 (máx 10 s; por defecto 5 s)
-  _Mientras más corto, más FPS_
-• *.s hd* → más fluido (más pesado, puede no verse en algunos celulares)
-• *.s mudo* → sticker sin sonido
-• *.s mp4* → además te mando el MP4 512×512
-• *.s Gato bailando* → le pone nombre al sticker
-  _(las fotos dan sticker normal; *.s fit* también sirve)_
-• *.s hd 0-8 Gato bailando* → todo combinado
-  _El nombre va al final, después de las opciones_
+*¿Cómo se usa?*
+1️⃣ Manda un *video* o una *foto*.
+2️⃣ En el cuadro que dice _"Añade un comentario"_ (antes de enviar), escribe *.s*
+   _(o responde a un video/foto que ya mandaste, escribiendo *.s*)_
+3️⃣ Espera unos segundos: te llega el sticker. Si el video tenía sonido, ¡el sticker suena! 🔊 (tócalo)
 
-Te devuelvo el sticker con sonido 🔊 (toca el sticker para escucharlo).
-💡 También sirve con links: *.tt <link> s*, *.yt <link> s*, *.ig <link> s*, *.x <link> s*`,
+*Ejemplos:* (se escriben en lugar de solo .s)
+• *.s* → sticker normal
+• *.s Gato bailando* → le pone nombre
+• *.s 3-8* → usa solo del segundo 3 al 8 _(máx 10 s)_
+
+*¿Se ve cortado? Elige qué parte se queda* ✂️
+El sticker es cuadrado, así que si el video es ancho o alto se recorta. Dile cuál parte quieres:
+• *.s izq* → se queda el lado izquierdo
+• *.s der* → se queda el lado derecho
+• *.s arriba* / *.s abajo*
+• *.s x30* → punto exacto: 30% desde la izquierda _(0 a 100)_
+• *.s fit* → sin recortar nada (se ve el video entero con bordes)
+
+*Más opciones*
+• *.s hd* → más fluido _(pesa más; puede no verse en algunos celulares)_
+• *.s mudo* → sin sonido
+• *.s mp4* → además te mando el video cuadrado
+
+Se pueden juntar, el nombre va siempre al final:
+• *.s izq 2-6 hd Mi gato*
+
+💡 También con links: *.tt <link> s*, *.yt <link> s*`,
     },
     en: {
       summary: 'Turn a video (with sound 🔊) or a photo into a sticker',
-      example: '.s 0-5 Dancing cat  (with a video or photo)',
-      help: `*.s* — Sound stickers 🎬➡️🏷️
-Send a video or a photo (or reply to one) with:
+      example: 'send a video with the text  .s',
+      help: `*.s* — Make a sticker 🎬
 
-• *.s* → sticker cropped to the center
-• *.s fit* → whole video with borders
-• *.s 3* → starts at second 3
-• *.s 3-8* → from second 3 to 8 (max 10 s; default 5 s)
-  _The shorter it is, the higher the FPS_
-• *.s hd* → smoother (heavier, may not play on some phones)
-• *.s mute* → sticker without sound
-• *.s mp4* → also sends you the 512×512 MP4
-• *.s Dancing cat* → names the sticker
-  _(photos give a normal sticker; *.s fit* works too)_
-• *.s hd 0-8 Dancing cat* → everything combined
-  _The name goes last, after the options_
+*How do I use it?*
+1️⃣ Send a *video* or a *photo*.
+2️⃣ In the box that says _"Add a caption"_ (before sending), type *.s*
+   _(or reply to a video/photo you already sent, typing *.s*)_
+3️⃣ Wait a few seconds: the sticker arrives. If the video had sound, the sticker plays it! 🔊 (tap it)
 
-I send back the sticker with sound 🔊 (tap the sticker to hear it).
-💡 It also works with links: *.tt <link> s*, *.yt <link> s*, *.ig <link> s*, *.x <link> s*`,
+*Examples:* (type these instead of just .s)
+• *.s* → normal sticker
+• *.s Dancing cat* → gives it a name
+• *.s 3-8* → uses only second 3 to 8 _(max 10 s)_
+
+*Looks cut off? Choose which part stays* ✂️
+Stickers are square, so wide or tall videos get cropped. Tell me which part you want:
+• *.s left* → keeps the left side
+• *.s right* → keeps the right side
+• *.s top* / *.s bottom*
+• *.s x30* → exact point: 30% from the left _(0 to 100)_
+• *.s fit* → no cropping (whole video with borders)
+
+*More options*
+• *.s hd* → smoother _(heavier; may not play on some phones)_
+• *.s mute* → no sound
+• *.s mp4* → also sends you the square video
+
+You can combine them, the name always goes last:
+• *.s left 2-6 hd My cat*
+
+💡 Works with links too: *.tt <link> s*, *.yt <link> s*`,
     },
   },
 

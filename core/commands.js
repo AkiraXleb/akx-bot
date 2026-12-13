@@ -52,7 +52,7 @@ function buildHelp(list, lang, config) {
     });
     blocks.push(`${t(`cat.${cat}`)}\n${lines.join('\n')}`);
   }
-  return `${t('menu.title')}\n${t('menu.subtitle')}\n\n${blocks.join('\n\n')}\n\n${t('menu.footer')}`;
+  return `${t('menu.title')}\n${t('menu.subtitle')}\n\n${t('menu.quick')}\n\n${blocks.join('\n\n')}\n\n${t('menu.footer')}`;
 }
 
 // Para sugerir "¿quisiste decir .yt?" cuando se equivocan de una letra
