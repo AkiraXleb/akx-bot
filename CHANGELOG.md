@@ -1,5 +1,9 @@
 # Cambios / Changelog
 
+## 1.6.1
+- 🎱 `.bola` con IA: si la IA local está conectada, responde ella como bola mágica (corta, mística y divertida, en el idioma del chat). Si está apagada, tarda o falla, usa las frases de siempre, sin mostrar error. Cuenta para el límite por minuto de la IA
+- 📘 `CLAUDE.md`: sección de reglas principales (privacidad y alcance del repo público)
+
 ## 1.6.0
 - 🗣️ **Pedidos con palabras, sin IA** (`core/intent.js`): _"pásalo a sticker redondo"_ con un video → `.s circulo`; _"solo el audio"_ → `.mp3`; _"descarga <link>"_ → `.dl`. Funciona con el archivo del mensaje, el citado o el del último menú, y avisa _"🤖 Entendí: …"_
 - 🤖 **IA local opcional con Ollama** (`.ia`, apagada por defecto, se activa en `config.local.json`): `.ia pregunta`, modo conversación `.ia on`/`.ia off` con historial corto por chat, `.ia olvidar`

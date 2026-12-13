@@ -16,6 +16,7 @@ const filemenu = require('./filemenu');
 const intent = require('./intent');
 const aichat = require('./aichat');
 const assistant = require('./assistant');
+const ai = require('../lib/ai');
 const { extractUrl } = require('../lib/downloader');
 const { unwrap, getText, quotedText, docFlag, asDocument } = require('./messages');
 const { loadCommands, buildHelp, suggest } = require('./commands');
@@ -136,6 +137,21 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
       return dispatch(target?.msg || quoteMsg, target?.m || unwrap(quoteMsg.message), line);
     }
 
+    // Una respuesta suelta de la IA para un comando (ej: .bola). Nunca lanza error: devuelve null y el comando
+    // usa su respuesta de siempre. Cuenta para el límite por minuto de la IA.
+    async function completeAI(system, prompt, { timeoutMs } = {}) {
+      if (!config.AI.enabled) return null;
+      const who = shared ? `${jid}|${senders[0]}` : jid;
+      if (!ratelimit.allow(`${who}|ia`, config.AI.perMinute)) return null;
+      try {
+        const out = assistant.toWhatsApp(await ai.chat([{ role: 'system', content: system }, { role: 'user', content: prompt }], { timeoutMs }));
+        return out || null;
+      } catch (e) {
+        console.error('IA:', e.message);
+        return null;
+      }
+    }
+
     // Le pregunta a la IA local. conversation = modo ".ia on" (con historial). Si la IA pide un comando, se ejecuta
     // con runSuggested; si conversa, se manda su respuesta.
     async function askAI(msgX, mX, question, conversation) {
@@ -231,7 +247,12 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
         tracked,
         stats,
         // IA local: ctx.ai.ask('pregunta') responde (o ejecuta el comando que pida, ya validado). Lo usa .ia
-        ai: { ask: (question) => askAI(msg, m, question, false) },
+        // ctx.ai.complete(sistema, texto, { timeoutMs }) → texto de la IA, o null si está apagada, falla, tarda
+        // o se pasó del límite por minuto (para que el comando use su respuesta de siempre, sin mostrar error)
+        ai: {
+          ask: (question) => askAI(msg, m, question, false),
+          complete: (system, prompt, opts) => completeAI(system, prompt, opts),
+        },
       };
 
       // Ayuda de cada comando: ".s ayuda" / ".s help"

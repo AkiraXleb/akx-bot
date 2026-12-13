@@ -7,6 +7,17 @@ const BALL = {
   es: ['Sí, sin duda ✅', 'Definitivamente sí', 'Lo más probable', 'Todo indica que sí', 'Pregunta de nuevo más tarde 🔮', 'Mejor no te lo digo ahora', 'No cuentes con eso', 'Mi respuesta es no ❌', 'Muy dudoso', 'Ni lo sueñes 😂'],
   en: ['Yes, definitely ✅', 'Without a doubt', 'Most likely', 'Signs point to yes', 'Ask again later 🔮', 'Better not tell you now', "Don't count on it", 'My reply is no ❌', 'Very doubtful', 'In your dreams 😂'],
 };
+// Instrucciones para la IA local cuando hace de bola mágica (.bola)
+const BALL_PROMPT = {
+  es: 'Eres la bola mágica 🎱 de un bot de WhatsApp. Responde la pregunta del usuario en español, en 1 o 2 frases cortas, '
+    + 'como una bola mágica: coherente con la pregunta, con un toque místico y divertido. No inventes datos reales '
+    + '(fechas, cifras, noticias ni personas), no des consejos médicos, legales, financieros ni peligrosos, y no uses listas ni JSON. '
+    + 'Escribe solo la respuesta.',
+  en: 'You are the magic 8-ball 🎱 of a WhatsApp bot. Answer the user\'s question in English, in 1 or 2 short sentences, '
+    + 'like a magic ball: consistent with the question, with a mystical and fun touch. Don\'t make up real facts '
+    + '(dates, numbers, news or people), don\'t give medical, legal, financial or dangerous advice, and don\'t use lists or JSON. '
+    + 'Write only the answer.',
+};
 const PPT = {
   es: { piedra: '🪨 Piedra', papel: '📄 Papel', tijera: '✂️ Tijera', alias: { piedra: 'piedra', rock: 'piedra', papel: 'papel', paper: 'papel', tijera: 'tijera', tijeras: 'tijera', scissors: 'tijera' } },
   en: { piedra: '🪨 Rock', papel: '📄 Paper', tijera: '✂️ Scissors' },
@@ -53,9 +64,15 @@ module.exports = [
       en: { summary: 'The magic ball answers your question 🎱', help: '*.bola* — Ask a yes/no question 🎱\ne.g. *.bola Will I pass the exam?*', answer: '🎱 {a}' },
     },
     async run(ctx) {
-      if (!ctx.args.trim()) return ctx.reply(ctx.t('help'));
+      const question = ctx.args.trim();
+      if (!question) return ctx.reply(ctx.t('help'));
+      // Si la IA local está conectada, responde ella como bola mágica; si no (o falla/tarda), una frase fija
+      const fromAI = ctx.ai?.complete
+        ? await ctx.ai.complete(BALL_PROMPT[ctx.lang] || BALL_PROMPT.es, question, { timeoutMs: Math.min(require('../config').AI.timeoutMs, 20000) })
+        : null;
+      const a = fromAI && !/^[[{]/.test(fromAI) ? fromAI.slice(0, 300) : null; // un JSON o algo raro no sirve
       const l = BALL[ctx.lang] || BALL.es;
-      await ctx.reply(ctx.t('answer', { a: l[rnd(l.length)] }));
+      await ctx.reply(ctx.t('answer', { a: a || l[rnd(l.length)] }));
     },
   },
   {
@@ -74,3 +91,5 @@ module.exports = [
     },
   },
 ];
+// Las frases fijas de .bola (para las pruebas)
+module.exports.BALL = BALL;

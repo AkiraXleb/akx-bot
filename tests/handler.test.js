@@ -11,6 +11,9 @@ const { createHandler, loadBaileys } = require('../core/bot');
 const { loadCommands } = require('../core/commands');
 const chats = require('../core/chats');
 
+// Las pruebas nunca usan una IA real aunque config.local.json la active: solo withAI() la enciende (con un Ollama simulado)
+require('../config').AI.enabled = false;
+
 const PRIVATE = '56900000000@s.whatsapp.net';
 
 function ffmpegBin() {
@@ -1312,4 +1315,60 @@ test('stripThink y lectura del JSON de comando', () => {
   assert.equal(parseCommand('Claro, uso {"command":"s"} para eso'), null, 'si conversa, no es un comando');
   assert.equal(parseCommand('{"command":"rm -rf /"}'), null);
   assert.equal(parseCommand('{"cmd":"s"}'), null);
+});
+
+// ---------- .bola con IA (y frases fijas si no hay IA) ----------
+const BALL = require('../commands/juegos').BALL;
+const fixedBall = (text, lang = 'es') => BALL[lang].some((p) => text === `🎱 ${p}`);
+
+test('.bola: con la IA local responde ella como bola mágica, en el idioma del chat', async () => {
+  await withAI((q) => (/aprobar/.test(q) ? '<think>hmm</think>Las estrellas dicen que **sí**, pero estudia ✨' : 'The stars say yes ✨'), async (o) => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.bola ¿Voy a aprobar el ramo?');
+    assert.equal(t.texts().at(-1), '🎱 Las estrellas dicen que *sí*, pero estudia ✨');
+    const [sys, user] = o.calls[0].messages;
+    assert.match(sys.content, /bola mágica[\s\S]*1 o 2 frases[\s\S]*No inventes datos reales[\s\S]*peligrosos/);
+    assert.equal(user.content, '¿Voy a aprobar el ramo?');
+    assert.equal(o.calls[0].messages.length, 2, 'sin historial ni lista de comandos');
+    await t.say('.lang en');
+    await t.say('.8ball Will it rain?');
+    assert.equal(t.texts().at(-1), '🎱 The stars say yes ✨');
+    assert.match(o.calls[1].messages[0].content, /magic 8-ball[\s\S]*in English/);
+  });
+});
+
+test('.bola: IA apagada, lenta, que falla o pasada del límite → frase fija, sin mostrar error', async () => {
+  // apagada
+  await withoutAI(async () => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.bola ¿Lloverá?');
+    assert.ok(fixedBall(t.texts().at(-1)), t.texts().at(-1));
+  });
+  // lenta (más que el tiempo máximo)
+  await withAI(() => ({ text: 'tarde', delay: 800 }), async () => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.bola ¿Lloverá?');
+    assert.ok(fixedBall(t.texts().at(-1)), t.texts().at(-1));
+    assert.doesNotMatch(t.texts().join('\n'), /IA está apagada/);
+  }, { timeoutMs: 150 });
+  // responde algo que no sirve (un JSON de comando)
+  await withAI(() => '{"command":"dado","args":""}', async () => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.bola ¿Gano?');
+    assert.ok(fixedBall(t.texts().at(-1)), t.texts().at(-1));
+  });
+  // respeta el límite por minuto de la IA: la segunda ya no le pregunta
+  await withAI(() => 'Sí, la luna lo confirma 🌙', async (o) => {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.bola ¿Uno?');
+    assert.equal(t.texts().at(-1), '🎱 Sí, la luna lo confirma 🌙');
+    await t.say('.bola ¿Dos?');
+    assert.ok(fixedBall(t.texts().at(-1)), t.texts().at(-1));
+    assert.equal(o.calls.length, 1);
+  }, { perMinute: 1 });
 });

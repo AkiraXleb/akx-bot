@@ -1,5 +1,12 @@
 # AKX Bot — guía para Claude Code
 
+## ⛔ REGLAS PRINCIPALES (nunca romper)
+1. **Nada de información personal en el repo:** números reales, correos, nombres reales ni rutas de la PC del dueño.
+   Nunca commitear `auth/`, `data/`, `cookies.txt`, `config.local.json` ni `private/`. **Antes de cada commit, revisar `git status`.**
+2. **El repo público NUNCA debe permitir usar el bot en grupos, canales, estados ni difusión**, ni tener código, textos o
+   documentación que lo mencionen o lo faciliten. Lo que sea solo del dueño va en `private/` (local, nunca se sube).
+3. **La IA local sí es pública** (documentada en el README); lo que no es público es cualquier cosa de grupos.
+
 Bot de WhatsApp modular y bilingüe (ES/EN) hecho con **Baileys 7** (ESM, cargado con `import()`) + **ffmpeg** + **yt-dlp**.
 Corre en Windows (pm2, archivos de `windows/`) y en Android (Termux). El dueño del repo habla **español**: responde y escribe commits en español.
 
