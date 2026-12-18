@@ -135,7 +135,9 @@ Los chats activados se recuerdan aunque reinicies el bot.
 
 **Bot privado (opcional):** si defines la variable `AKX_ALLOWED` con tus números (`AKX_ALLOWED=56912345678,5491122334455`), solo esos números pueden hacer `.akx on`. Va en el entorno y no en el código, para no publicar números en el repo.
 **Límite por minuto:** los comandos pesados (stickers, descargas, `.mp3`...) tienen un tope por chat (`RATE_LIMIT_PER_MIN` en `config.js`) para que nadie sature el bot.
-**Fila de trabajos:** como máximo `MAX_PARALLEL_JOBS` trabajos a la vez (2 por defecto, o la variable `AKX_JOBS`); los demás esperan en fila y el bot avisa el puesto.
+**Fila de trabajos:** como máximo `MAX_PARALLEL_JOBS` trabajos a la vez (2 por defecto, o la variable `AKX_JOBS`); los demás esperan en fila y el bot avisa el puesto. La cola admite hasta 24 pedidos (variable `AKX_QUEUE`).
+**Límites multimedia:** 50 MB por archivo recibido o descargado. Por defecto, la recepción tiene un máximo de 2 minutos y cada ejecución de FFmpeg, 3 minutos (variables `AKX_MEDIA_TIMEOUT_MS` y `AKX_FFMPEG_TIMEOUT_MS`).
+**IA local:** admite una consulta simultánea por defecto (variable `AKX_AI_JOBS`) para no saturar Ollama.
 **Menú por archivo:** si te mandan un video, foto, audio o sticker sin comando, el bot pregunta qué hacer. Lo que **tú** mandas a tus contactos nunca abre el menú; en tu chat contigo mismo (si el bot usa tu propio número) sí. Un comentario "." también cuenta como sin comando. Para apagarlo: variable `AKX_FILE_MENU=0`.
 
 ## 🧰 Comandos
@@ -277,6 +279,7 @@ Siempre avisa qué entendió (_🤖 Entendí: .s circulo_) antes de hacerlo.
 Al iniciar, y luego cada 12 horas, el bot revisa solo:
 - **yt-dlp**: se actualiza (lo que más se rompe cuando TikTok cambia algo).
 - **El código del bot**: si hay cambios nuevos en este repo, los baja y se reinicia solo (sin cortar un sticker que esté haciendo).
+- Si una versión necesita nuevas dependencias, las instala primero en una carpeta temporal. Si la instalación falla, conserva la versión anterior y volverá a intentar en la próxima revisión.
 
 Reglas de seguridad: solo avanza con *fast-forward* desde `origin/main` de **tu copia clonada**, no toca nada si tienes cambios locales en los archivos del bot, y tu sesión (`auth/`) y chats activados (`data/`) nunca se tocan. Para que funcione tienes que haberlo instalado con `git clone` (no con el zip) y arrancarlo con `npm start` o `bash iniciar.sh`.
 
@@ -383,6 +386,7 @@ BOT_NUMBER=56912345678 bash iniciar.sh
 - 🧭 `.menu` with categories and examples, `.command help` for details, typo suggestions
 - 🔒 Private chats only, and only where you type `.akx on`. **Never** in groups
 - 🗣️ Ask in plain words: send a video with _"make it a round sticker"_; optional **local AI** (`.ia`, with [Ollama](https://ollama.com)) that chats and runs bot commands for you (see *IA local* above)
+- ⏳ Bounded job queue (24 waiting jobs by default, `AKX_QUEUE`), 50 MB media limit, conversion and download timeouts, and a local AI concurrency limit (`AKX_AI_JOBS`).
 - 🧩 Every command is one file in `commands/`; see [CONTRIBUTING](CONTRIBUTING.md)
 
 **Quick start (PC):** install Node 20+ and Git, then `git clone https://github.com/AkiraXleb/akx-bot.git`, `cd akx-bot`, `npm install`, `npm start` and enter the bot's phone number to get the pairing code. Use a **secondary number**: the bot relies on an unofficial library, so use it at your own risk. The Spanish sections above have the full guide (Termux, cookies, auto-update, creating your own command).

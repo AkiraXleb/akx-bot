@@ -23,9 +23,9 @@ where pm2 >nul 2>nul || (
 )
 
 call pm2 describe akx >nul 2>nul && (
-  call pm2 restart akx >nul
+  call pm2 restart akx --stop-exit-codes 43 >nul
 ) || (
-  call pm2 start launcher.js --name akx >nul
+  call pm2 start launcher.js --name akx --stop-exit-codes 43 >nul
 )
 call pm2 save >nul
 

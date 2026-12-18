@@ -5,6 +5,10 @@
 let local = {};
 try { local = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'config.local.json'), 'utf8')); } catch {}
 const numbers = (...lists) => lists.flat().flatMap((x) => String(x || '').split(',')).map((n) => n.replace(/\D/g, '')).filter(Boolean);
+const positiveInt = (value, fallback, max) => {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n > 0 ? Math.min(n, max) : fallback;
+};
 
 module.exports = {
   // Quién puede usar ".akx on" en chats privados. Vacío = cualquiera.
@@ -13,11 +17,14 @@ module.exports = {
   BOT_NAME: 'AKX Bot',
   STICKER_AUTHOR: 'AKX & CLD',        // autor que aparece en todos los stickers
   DEFAULT_STICKER_NAME: 'AKX Bot',    // nombre del sticker si no escribes uno
-  MAX_VIDEO_BYTES: 50 * 1024 * 1024,  // tamaño máximo de video que acepta para stickers
+  MAX_VIDEO_BYTES: 50 * 1024 * 1024,  // tamaño máximo de cualquier archivo multimedia recibido
   MAX_DOWNLOAD_BYTES: 50 * 1024 * 1024, // tamaño máximo de lo que descarga (.tt .yt .ig .x)
   MAX_DOWNLOAD_MINUTES: 20,
+  MEDIA_TIMEOUT_MS: positiveInt(process.env.AKX_MEDIA_TIMEOUT_MS, 120000, 900000),
+  FFMPEG_TIMEOUT_MS: positiveInt(process.env.AKX_FFMPEG_TIMEOUT_MS, 180000, 900000),
   RATE_LIMIT_PER_MIN: 8,              // trabajos pesados (stickers, descargas...) por chat y por minuto
-  MAX_PARALLEL_JOBS: Number(process.env.AKX_JOBS) || 2, // trabajos pesados a la vez (los demás esperan en fila)
+  MAX_PARALLEL_JOBS: positiveInt(process.env.AKX_JOBS, 2, 8),
+  MAX_QUEUED_JOBS: positiveInt(process.env.AKX_QUEUE, 24, 200),
   FILE_MENU: process.env.AKX_FILE_MENU !== '0', // si mandan un archivo sin comando, preguntar "¿Qué quieres hacer?"
 
   // IA local con Ollama (comando .ia). APAGADA por defecto. Se activa en config.local.json:
@@ -27,8 +34,9 @@ module.exports = {
     enabled: process.env.AKX_AI ? process.env.AKX_AI === '1' : Boolean(local.ai?.enabled),
     url: process.env.AKX_AI_URL || local.ai?.url || 'http://localhost:11434',
     model: process.env.AKX_AI_MODEL || local.ai?.model || 'qwen3:4b-instruct',
-    timeoutMs: Number(local.ai?.timeoutMs) || 90000, // en un celular o PC sin tarjeta gráfica puede tardar
-    history: Number(local.ai?.history) || 12,         // mensajes que recuerda por chat en modo conversación
-    perMinute: Number(local.ai?.perMinute) || 6,      // preguntas a la IA por chat y por minuto
+    timeoutMs: positiveInt(local.ai?.timeoutMs, 90000, 900000),
+    history: positiveInt(local.ai?.history, 12, 100),
+    perMinute: positiveInt(local.ai?.perMinute, 6, 60),
+    parallel: positiveInt(process.env.AKX_AI_JOBS || local.ai?.parallel, 1, 4),
   },
 };

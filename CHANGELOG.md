@@ -1,5 +1,13 @@
 # Cambios / Changelog
 
+## 1.6.4
+- 🛡️ Reconexión progresiva con un solo socket; al perder una sesión se detienen los reintentos y las notificaciones repetidas no se ejecutan dos veces.
+- 📦 Los trabajos pesados ocupan un lugar en la cola desde la descarga hasta el envío. Cola con capacidad máxima y límites de tamaño y tiempo para los archivos y ffmpeg.
+- ⏰ Envío de recordatorios sin ciclos superpuestos. Si el chat está desactivado, quedan pendientes hasta reactivarlo.
+- 💾 Escritura atómica de los archivos JSON y registro recuperable de las actualizaciones. Las nuevas dependencias se preparan antes de reemplazar las existentes; si fallan, se conserva la versión previa.
+- 🤖 Límite global de consultas simultáneas a Ollama para evitar saturar el equipo.
+- 🧪 Pruebas de reconexión, saturación, descargas parciales, guardado y recuperación de actualizaciones.
+
 ## 1.6.3
 - 🐛 `.attp latido` fallaba en el ffmpeg 8.0 de Ubuntu: el tamaño de letra animado lo hacía caerse (segfault) y salía el estilo arcoíris. Ahora usa varios tamaños fijos que se van turnando; probado también con ffmpeg 8.0.1 (apt) y 8.1 de Linux
 - 🩺 Si un estilo falla en un ffmpeg, queda anotado en el registro (antes se cambiaba al estilo simple sin avisar)

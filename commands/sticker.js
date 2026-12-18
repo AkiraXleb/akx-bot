@@ -95,13 +95,11 @@ You can combine them, the name always goes last:
   heavy: true,
 
   async run(ctx) {
-    const { m, jid, msg, config } = ctx;
+    const { m, jid, msg } = ctx;
 
     // ¿Viene un video o una imagen, en este mensaje o en el que respondes?
     const found = findMedia(msg, m, jid, ['videoMessage', 'imageMessage']);
     if (!found) return ctx.reply(ctx.t('help'));
-
-    if (Number(found.node.fileLength || 0) > config.MAX_VIDEO_BYTES) return ctx.reply(ctx.t('sticker.big'));
 
     await ctx.react('⏳');
     const buffer = await ctx.download(found.target);

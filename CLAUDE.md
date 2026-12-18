@@ -17,11 +17,12 @@ Corre en Windows (pm2, archivos de `windows/`) y en Android (Termux). El dueño 
 
 ## Estructura
 - `index.js` arranque (actualizador + conexión) · `launcher.js` reinicio · `config.js` ajustes
-- `core/bot.js` conexión, vinculación y **enrutador** (`createHandler`, exportado para pruebas)
+- `core/bot.js` **enrutador** (`createHandler`, exportado para pruebas) · `core/connection.js` conexión, vinculación y reconexión progresiva
 - `core/commands.js` carga `commands/*.js` (y `private/commands/*.js`), arma el `.menu` por categorías y sugiere comandos
 - `core/i18n.js` + `core/locales.js` textos generales ES/EN · `core/chats.js` chats activos e idioma por chat
 - `core/updater.js` auto-actualización (git ff-only, npm, yt-dlp) · `core/ratelimit.js` · `core/stats.js` · `core/reminders.js` · `core/extensions.js`
 - `core/jobs.js` fila de trabajos (`ctx.tracked`) · `core/filemenu.js` menú "¿Qué quieres hacer?" al mandar un archivo sin comando
+- `core/media.js` recepción limitada de archivos por streaming · `core/json-store.js` escritura atómica de datos JSON
 - `core/intent.js` pedidos con palabras SIN IA (palabras clave + archivo/link → comando)
 - IA local: `lib/ai.js` (Ollama, apagada por defecto, `config.AI`) · `core/assistant.js` (prompt, JSON `{"command","args"}`, `BLOCKED`) · `core/aichat.js` (`.ia on` e historial en `data/`) · `commands/ia.js`.
   La IA solo PROPONE: `runSuggested` en `core/bot.js` valida el comando y lo corre con `dispatch`. Las pruebas usan un Ollama simulado (`fakeOllama`).

@@ -87,7 +87,8 @@ function toWhatsApp(text) {
  */
 async function ask({ jid, text, lang, list, conversation, mediaType }) {
   const note = contextNote(lang, mediaType);
-  const userContent = note ? `${note}\n${text}` : text;
+  const question = String(text || '').slice(0, 3000);
+  const userContent = note ? `${note}\n${question}` : question;
   const messages = [
     { role: 'system', content: (PROMPT[lang] || PROMPT.es)(config.BOT_NAME, commandList(list, lang)) },
     ...(conversation ? aichat.history(jid) : []),
@@ -97,8 +98,10 @@ async function ask({ jid, text, lang, list, conversation, mediaType }) {
   const cmd = parseCommand(raw);
   const reply = cmd ? null : toWhatsApp(raw);
   if (conversation) {
-    aichat.push(jid, 'user', userContent, config.AI.history);
-    aichat.push(jid, 'assistant', cmd ? JSON.stringify(cmd) : reply, config.AI.history);
+    aichat.append(jid, [
+      { role: 'user', content: userContent },
+      { role: 'assistant', content: cmd ? JSON.stringify(cmd) : reply },
+    ], config.AI.history);
   }
   if (cmd) return cmd;
   if (!reply) throw Object.assign(new Error('respuesta vacía'), { code: 'AI_EMPTY' });

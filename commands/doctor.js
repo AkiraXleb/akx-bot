@@ -178,7 +178,9 @@ module.exports = {
     // Informativos
     const hasCookies = fs.existsSync(path.join(__dirname, '..', 'cookies.txt'));
     info('cookies', { state: t(hasCookies ? 'cookiesYes' : 'cookiesNo') });
-    info('queue', jobs.status());
+    // El diagnóstico ocupa un lugar mientras se ejecuta. Muestra los otros trabajos.
+    const queue = jobs.status();
+    info('queue', { ...queue, running: Math.max(0, queue.running - 1) });
 
     // IA local (opcional): solo cuenta como problema si está activada y no responde
     const st = await require('../lib/ai').status();

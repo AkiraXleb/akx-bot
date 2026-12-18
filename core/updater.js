@@ -3,6 +3,7 @@
 const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { writeJson } = require('./json-store');
 
 const ROOT = path.join(__dirname, '..');
 const BRANCH = 'main';
@@ -30,47 +31,110 @@ function run(cmd, args, opts = {}) {
   });
 }
 
-const git = (...args) => run('git', args);
+// El registro de transacción permite restaurar dependencias si se apaga el equipo a mitad del intercambio.
+async function recoverUpdate(root = ROOT, execute = run) {
+  const dataDir = path.join(root, 'data');
+  const journal = path.join(dataDir, 'update-pending.json');
+  if (!fs.existsSync(journal)) return;
+  const { stage, remote, hadPrevious } = JSON.parse(fs.readFileSync(journal, 'utf8'));
+  if (typeof stage !== 'string' || path.dirname(stage) !== dataDir || !path.basename(stage).startsWith('update-') ||
+      typeof remote !== 'string' || typeof hadPrevious !== 'boolean') throw new Error('Registro de actualización inválido');
+  const head = await execute('git', ['rev-parse', 'HEAD'], { cwd: root });
+  if (head.code !== 0) throw new Error('No pude comprobar la versión durante la recuperación');
+  const modules = path.join(root, 'node_modules');
+  const backup = path.join(stage, 'previous-modules');
+  const replacement = path.join(stage, 'node_modules');
+  if (head.out.trim() !== remote) {
+    if (fs.existsSync(backup)) {
+      if (fs.existsSync(modules)) {
+        fs.renameSync(modules, path.join(stage, 'failed-modules'));
+      }
+      fs.renameSync(backup, modules);
+    } else if (!hadPrevious && !fs.existsSync(replacement) && fs.existsSync(modules)) {
+      fs.renameSync(modules, replacement);
+    } else if (hadPrevious && !fs.existsSync(modules)) {
+      throw new Error('No encontré las dependencias anteriores');
+    }
+  } else if (!fs.existsSync(modules)) {
+    throw new Error('No encontré las dependencias de la versión actualizada');
+  }
+  fs.unlinkSync(journal);
+  try { fs.rmSync(stage, { recursive: true, force: true }); } catch {}
+}
+
+// Comprueba las dependencias en un directorio aislado antes de reemplazar nada.
+async function installUpdate(root, git, remote, execute) {
+  const dataDir = path.join(root, 'data');
+  fs.mkdirSync(dataDir, { recursive: true });
+  const stage = fs.mkdtempSync(path.join(dataDir, 'update-'));
+  const modules = path.join(root, 'node_modules');
+  const backup = path.join(stage, 'previous-modules');
+  const journal = path.join(dataDir, 'update-pending.json');
+  try {
+    for (const file of ['package.json', 'package-lock.json']) {
+      const result = await git('show', `${remote}:${file}`);
+      if (result.code !== 0) return false;
+      fs.writeFileSync(path.join(stage, file), result.out);
+    }
+    const args = ['ci', '--no-audit', '--no-fund'];
+    if ((process.env.PREFIX || '').includes('com.termux')) args.push('--omit=optional');
+    const npm = await execute('npm', args, { cwd: stage, timeoutMs: 600000, shell: process.platform === 'win32' });
+    if (npm.code !== 0) {
+      console.log('⚠️ No pude preparar las dependencias de la actualización. Se conserva la versión actual.');
+      return false;
+    }
+    if (!(await cleanCheckout(git))) return false;
+    const hadPrevious = fs.existsSync(modules);
+    writeJson(journal, { stage, remote, hadPrevious });
+    if (hadPrevious) fs.renameSync(modules, backup);
+    fs.renameSync(path.join(stage, 'node_modules'), modules);
+    return (await git('merge', '--ff-only', '--quiet', remote)).code === 0;
+  } finally {
+    if (fs.existsSync(journal)) await recoverUpdate(root, execute);
+    else try { fs.rmSync(stage, { recursive: true, force: true }); } catch {}
+  }
+}
+
+async function cleanCheckout(git) {
+  const dirty = await git('status', '--porcelain', '--untracked-files=no');
+  return dirty.code === 0 && !dirty.out.trim();
+}
 
 /**
  * Actualiza el código si hay commits nuevos en origin/main.
  * Solo hace fast-forward y solo si no hay cambios locales en archivos del proyecto.
  * Devuelve { updated, reason }.
  */
-async function updateBotCode() {
-  if (!fs.existsSync(path.join(ROOT, '.git'))) return { updated: false, reason: 'no es un repositorio git (¿bajaste el zip?)' };
-  if (spawnSync('git', ['--version'], { stdio: 'ignore', windowsHide: true }).status !== 0) return { updated: false, reason: 'git no está instalado' };
-
-  const dirty = await git('status', '--porcelain', '--untracked-files=no');
-  if (dirty.code !== 0) return { updated: false, reason: 'no pude leer el estado de git' };
-  // package-lock.json lo reescribe npm solo: no cuenta como cambio tuyo
-  const mine = dirty.out.split('\n').map((l) => l.trim()).filter((l) => l && !/\spackage-lock\.json$/.test(l));
-  if (mine.length) return { updated: false, reason: 'tienes cambios locales en el código; no se toca nada' };
+async function updateBotCode({ defer = false, root = ROOT, execute = run } = {}) {
+  if (!fs.existsSync(path.join(root, '.git'))) return { updated: false, reason: 'no es un repositorio git (¿bajaste el zip?)' };
+  const git = (...args) => execute('git', args, { cwd: root });
+  if (!(await cleanCheckout(git))) return { updated: false, reason: 'tienes cambios locales en el código o no pude leer su estado' };
 
   const fetch = await git('fetch', '--quiet', 'origin', BRANCH);
   if (fetch.code !== 0) return { updated: false, reason: 'sin conexión con GitHub' };
 
-  const head = (await git('rev-parse', 'HEAD')).out.trim();
-  const remote = (await git('rev-parse', `origin/${BRANCH}`)).out.trim();
+  const headResult = await git('rev-parse', 'HEAD');
+  const remoteResult = await git('rev-parse', `origin/${BRANCH}`);
+  if (headResult.code !== 0 || remoteResult.code !== 0) return { updated: false, reason: 'no pude leer las versiones de git' };
+  const head = headResult.out.trim();
+  const remote = remoteResult.out.trim();
   if (!head || !remote || head === remote) return { updated: false, reason: 'ya está al día' };
 
   // Solo avanzamos si HEAD es ancestro de origin/main (nada de reescribir historia ni mezclar)
-  const anc = await git('merge-base', '--is-ancestor', 'HEAD', `origin/${BRANCH}`);
+  const anc = await git('merge-base', '--is-ancestor', head, remote);
   if (anc.code !== 0) return { updated: false, reason: 'tu copia se desvió de GitHub; no se toca nada' };
 
-  const changed = (await git('diff', '--name-only', 'HEAD', `origin/${BRANCH}`)).out.split('\n').map((s) => s.trim());
-  await git('checkout', '--', 'package-lock.json'); // descarta lo que npm le hubiera cambiado, para que el merge no choque
-  const merge = await git('merge', '--ff-only', '--quiet', `origin/${BRANCH}`);
-  if (merge.code !== 0) return { updated: false, reason: 'no pude aplicar la actualización' };
-
+  if (defer) return { updated: false, pending: true, reason: 'hay una versión lista para instalar al reiniciar' };
+  const diff = await git('diff', '--name-only', head, remote);
+  if (diff.code !== 0) return { updated: false, reason: 'no pude leer los cambios' };
+  const changed = diff.out.split('\n').map((s) => s.trim());
+  let updated;
   if (changed.includes('package.json') || changed.includes('package-lock.json')) {
-    const args = ['install', '--no-audit', '--no-fund'];
-    if ((process.env.PREFIX || '').includes('com.termux')) args.push('--omit=optional');
-    // En Windows, npm es un .cmd y Node moderno no lo deja ejecutar sin shell (los argumentos son fijos, no vienen de nadie)
-    const npm = await run('npm', args, { timeoutMs: 600000, shell: process.platform === 'win32' });
-    if (npm.code !== 0) console.log('⚠️ npm install falló tras actualizar:', npm.out.trim().split('\n').pop());
-    await git('checkout', '--', 'package-lock.json'); // que npm no deje el repo "sucio" y bloquee la próxima actualización
+    updated = await installUpdate(root, git, remote, execute);
+  } else {
+    updated = (await cleanCheckout(git)) && (await git('merge', '--ff-only', '--quiet', remote)).code === 0;
   }
+  if (!updated) return { updated: false, reason: 'no pude aplicar la actualización; se conserva la versión actual' };
   return { updated: true, reason: `${head.slice(0, 7)} → ${remote.slice(0, 7)}` };
 }
 
@@ -127,15 +191,17 @@ async function updateYtDlp(findYtDlp) {
 /**
  * Revisa todo. Devuelve { restart } = true si el código del bot cambió.
  */
-async function checkAll(findYtDlp) {
+async function checkAll(findYtDlp, { defer = false, checkDownloads = true } = {}) {
   if (!enabled()) return { restart: false };
-  const code = await updateBotCode();
+  const code = await updateBotCode({ defer });
   if (code.updated) console.log(`⬆️  Bot actualizado (${code.reason}).`);
   else if (!/al día/.test(code.reason)) console.log(`ℹ️  Actualización del bot omitida: ${code.reason}.`);
 
-  const y = await updateYtDlp(findYtDlp);
-  if (y.updated) console.log('⬆️  yt-dlp actualizado.');
-  return { restart: code.updated };
+  if (checkDownloads && !code.updated && !code.pending) {
+    const y = await updateYtDlp(findYtDlp);
+    if (y.updated) console.log('⬆️  yt-dlp actualizado.');
+  }
+  return { restart: code.updated || Boolean(code.pending) };
 }
 
-module.exports = { pythonOf, checkAll, updateBotCode, updateYtDlp, enabled, CHECK_EVERY_MS };
+module.exports = { pythonOf, checkAll, updateBotCode, updateYtDlp, recoverUpdate, enabled, CHECK_EVERY_MS };

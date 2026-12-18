@@ -11,6 +11,10 @@ function launch() {
   const forward = (sig) => () => child.kill(sig);
   process.once('SIGINT', forward('SIGINT'));
   process.once('SIGTERM', forward('SIGTERM'));
+  child.once('error', (e) => {
+    console.error('❌ No pude iniciar el proceso del bot:', e.message);
+    process.exit(1);
+  });
   child.on('exit', (code, signal) => {
     if (code === 42) {
       console.log('\n🔄 Reiniciando con la versión nueva...\n');

@@ -63,7 +63,9 @@ function remember(jid, msg, options, now = Date.now()) {
   const entry = { msg, menuId: null, options, at: now };
   const list = alive(pending.get(jid), now).filter((e) => e.msg.key.id !== msg.key.id);
   list.push(entry);
+  pending.delete(jid);
   pending.set(jid, list.slice(-PER_CHAT));
+  if (pending.size > 500) pending.delete(pending.keys().next().value);
   return entry;
 }
 

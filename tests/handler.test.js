@@ -148,22 +148,33 @@ test('.s mudo manda sticker normal sin audio', { skip: !FF && 'no hay ffmpeg' },
   assert.ok(t.sent.some((s) => s.content.sticker));
 });
 
-const FAKE = path.join(tmp, 'fake-ytdlp.sh');
+const FAKE = path.join(tmp, 'fake-ytdlp.cjs');
 const MODE = path.join(tmp, 'mode.txt'); // el fake lee aquí cómo debe portarse (ok, private, big...)
 const ARGS = path.join(tmp, 'args.txt');
-fs.writeFileSync(FAKE, `#!/bin/bash
-[ "$1" = "--version" ] && { echo 2026.01.01; exit 0; }
-[ "$1" = "--list-impersonate-targets" ] && { echo "Chrome-131  Macos-14  curl_cffi"; exit 0; }
-echo "$@" >> "${ARGS}"
-mode=$(cat "${MODE}" 2>/dev/null || echo ok)
-[ "$mode" = "private" ] && { echo "ERROR: [Instagram] This account is private" >&2; exit 1; }
-[ "$mode" = "bot" ] && { echo "ERROR: Sign in to confirm you're not a bot" >&2; exit 1; }
-if [ "$mode" = "big720" ]; then case "$*" in *"height<=720"*|*"height<=480"*) echo "File is larger than max-filesize" >&2; exit 1;; esac; fi
-out=""; title=""; prev=""; for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; [ "$prev" = "%(title).100s" ] && title="$a"; prev="$a"; done
-[ -n "$title" ] && echo "Mi video genial" > "$title"
-case "$*" in *" -x "*) cp "${VIDEO}" "\${out/%(ext)s/mp3}";; *) cp "${VIDEO}" "\${out/%(ext)s/mp4}";; esac
-`, { mode: 0o755 });
-const skipTT = (!FF && 'no hay ffmpeg') || (process.platform === 'win32' && 'prueba solo para Linux/Mac');
+fs.writeFileSync(FAKE, `
+const fs = require('fs');
+const args = process.argv.slice(2);
+if (args[0] === '--version') { console.log('2026.01.01'); process.exit(0); }
+if (args[0] === '--list-impersonate-targets') { console.log('Chrome-131 curl_cffi'); process.exit(0); }
+const all = args.join(' ');
+fs.appendFileSync(${JSON.stringify(ARGS)}, all + '\\n');
+let mode = 'ok';
+try { mode = fs.readFileSync(${JSON.stringify(MODE)}, 'utf8'); } catch {}
+function fail(message) { console.error(message); process.exit(1); }
+if (mode === 'private') fail('ERROR: [Instagram] This account is private');
+if (mode === 'bot') fail("ERROR: Sign in to confirm you're not a bot");
+if (mode === 'big720' && /height<=720|height<=480/.test(all)) fail('File is larger than max-filesize');
+if (mode === 'old' && args.includes('--js-runtimes')) fail('no such option: --js-runtimes');
+if (mode === '403' && (!all.includes('player_client=android') || all.includes('sdkless'))) fail('ERROR: unable to download video data: HTTP Error 403: Forbidden');
+const out = args[args.indexOf('-o') + 1];
+const title = args[args.indexOf('%(title).100s') + 1];
+if (title) fs.writeFileSync(title, 'Mi video genial');
+fs.copyFileSync(${JSON.stringify(VIDEO)}, out.replace('%(ext)s', args.includes('-x') ? 'mp3' : 'mp4'));
+`);
+function useFakeDownload() {
+  require('../lib/downloader')._setCommand({ cmd: process.execPath, pre: [FAKE] });
+}
+const skipTT = !FF && 'no hay ffmpeg';
 
 test('los links que no son de TikTok/YouTube/Instagram/X se rechazan', async () => {
   const t = await setup();
@@ -176,7 +187,8 @@ test('los links que no son de TikTok/YouTube/Instagram/X se rechazan', async () 
 });
 
 test('.tt <link> manda el video', { skip: skipTT }, async () => {
-  process.env.YTDLP_PATH = FAKE;
+  useFakeDownload();
+  fs.writeFileSync(MODE, 'ok');
   const t = await setup();
   await t.say('.akx on');
   await t.say('.tt https://vm.tiktok.com/ZMabc/');
@@ -184,7 +196,7 @@ test('.tt <link> manda el video', { skip: skipTT }, async () => {
 });
 
 test('.tt <link> s lo convierte en sticker con sonido; también con el link citado', { skip: skipTT }, async () => {
-  process.env.YTDLP_PATH = FAKE;
+  useFakeDownload();
   const t = await setup();
   await t.say('.akx on');
   await t.say('.tt https://vm.tiktok.com/ZMabc/ s 0-3 Nombre');
@@ -287,7 +299,7 @@ for (const [cmd, link] of [
   ['dl', 'https://www.tiktok.com/@u/video/1'],
 ]) {
   test(`.${cmd} <link> manda el video con su título`, { skip: skipTT }, async () => {
-    process.env.YTDLP_PATH = FAKE;
+    useFakeDownload();
     fs.writeFileSync(MODE, 'ok');
     const t = await setup();
     await t.say('.akx on');
@@ -299,7 +311,7 @@ for (const [cmd, link] of [
 }
 
 test('.yt mp3 <link> manda solo el audio; responde a un mensaje con el link', { skip: skipTT }, async () => {
-  process.env.YTDLP_PATH = FAKE;
+  useFakeDownload();
   fs.writeFileSync(MODE, 'ok');
   const t = await setup();
   await t.say('.akx on');
@@ -310,7 +322,7 @@ test('.yt mp3 <link> manda solo el audio; responde a un mensaje con el link', { 
 });
 
 test('.yt <link> s → sticker con sonido; .ig <link> s también', { skip: skipTT }, async () => {
-  process.env.YTDLP_PATH = FAKE;
+  useFakeDownload();
   fs.writeFileSync(MODE, 'ok');
   const t = await setup();
   await t.say('.akx on');
@@ -320,7 +332,7 @@ test('.yt <link> s → sticker con sonido; .ig <link> s también', { skip: skipT
 });
 
 test('YouTube pesado: baja la calidad solo (720 → 480 → 360)', { skip: skipTT }, async () => {
-  process.env.YTDLP_PATH = FAKE;
+  useFakeDownload();
   fs.writeFileSync(MODE, 'big720');
   fs.writeFileSync(ARGS, '');
   const t = await setup();
@@ -338,8 +350,23 @@ test('YouTube pesado: baja la calidad solo (720 → 480 → 360)', { skip: skipT
   assert.doesNotMatch(fs.readFileSync(ARGS, 'utf8'), /height<=360/);
 });
 
+test('la descarga comprueba el tamaño real del resultado antes de enviarlo', { skip: skipTT }, async () => {
+  const config = require('../config');
+  const old = config.MAX_DOWNLOAD_BYTES;
+  useFakeDownload();
+  fs.writeFileSync(MODE, 'ok');
+  config.MAX_DOWNLOAD_BYTES = 1;
+  try {
+    const t = await setup();
+    await t.say('.akx on');
+    await t.say('.yt 480 https://youtu.be/abc');
+    assert.match(t.texts().at(-1), /muy pesado/);
+    assert.ok(!t.sent.some((x) => x.content.video));
+  } finally { config.MAX_DOWNLOAD_BYTES = old; }
+});
+
 test('los errores de descarga salen traducidos al idioma del chat', { skip: skipTT }, async () => {
-  process.env.YTDLP_PATH = FAKE;
+  useFakeDownload();
   const t = await setup();
   await t.say('.akx on');
   fs.writeFileSync(MODE, 'private');
@@ -666,13 +693,17 @@ test('todos los comandos tienen resumen en español e inglés', () => {
 });
 
 test('YouTube pasa a yt-dlp el motor de JavaScript (Node) y reintenta sin él si yt-dlp es viejo', { skip: skipTT }, async () => {
-  process.env.YTDLP_PATH = FAKE;
-  fs.writeFileSync(MODE, 'ok');
+  useFakeDownload();
+  fs.writeFileSync(MODE, 'old');
   fs.writeFileSync(ARGS, '');
   const t = await setup();
   await t.say('.akx on');
   await t.say('.yt https://youtu.be/abc');
-  assert.match(fs.readFileSync(ARGS, 'utf8'), /--js-runtimes node:\S+ --remote-components ejs:github/);
+  const calls = fs.readFileSync(ARGS, 'utf8').trim().split('\n');
+  assert.match(calls[0], /--js-runtimes node:.+ --remote-components ejs:github/);
+  assert.doesNotMatch(calls.at(-1), /--js-runtimes/);
+  assert.ok(t.sent.some((s) => s.content.video));
+  fs.writeFileSync(MODE, 'ok');
 });
 
 test('fotos: .s byn circulo y .meme usan todas las opciones (antes solo el recorte)', { skip: !FF && 'no hay ffmpeg' }, async () => {
@@ -736,25 +767,15 @@ test('carga comandos de private/commands si existe', () => {
 });
 
 test('YouTube con 403: reintenta con otros clientes (android, default sin sdkless...)', { skip: skipTT }, async () => {
-  const FAKE403 = path.join(tmp, 'fake403.sh');
-  fs.writeFileSync(FAKE403, `#!/bin/bash
-[ "$1" = "--version" ] && { echo 2026.01.01; exit 0; }
-[ "$1" = "--list-impersonate-targets" ] && { echo "Chrome-131  curl_cffi"; exit 0; }
-echo "$@" >> "${ARGS}"
-if [[ "$*" != *player_client=android* || "$*" == *sdkless* ]]; then echo "ERROR: unable to download video data: HTTP Error 403: Forbidden" >&2; exit 1; fi
-out=""; prev=""; for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
-cp "${VIDEO}" "\${out/%(ext)s/mp4}"
-`, { mode: 0o755 });
-  process.env.YTDLP_PATH = FAKE403;
-  require('../lib/downloader')._reset?.();
+  useFakeDownload();
+  fs.writeFileSync(MODE, '403');
   fs.writeFileSync(ARGS, '');
   const t = await setup();
   await t.say('.akx on');
   await t.say('.yt https://youtu.be/abc');
   assert.ok(t.sent.some((s) => s.content.video), 'termina bajando con el cliente android');
   assert.match(fs.readFileSync(ARGS, 'utf8'), /player_client=android/);
-  process.env.YTDLP_PATH = FAKE;
-  require('../lib/downloader')._reset();
+  fs.writeFileSync(MODE, 'ok');
 });
 
 // ---------- v1.5: menú según el archivo, fila de trabajos, .doctor y resultados como documento ----------

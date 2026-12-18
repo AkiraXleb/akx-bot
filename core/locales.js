@@ -38,6 +38,9 @@ module.exports = {
     'err.BLOCKED': '⚠️ {platform} bloqueó la descarga. Actualiza yt-dlp (*pip install -U yt-dlp*) y reinicia el bot. Si sigue, mira la sección de solución de problemas del README.',
     'err.GENERIC': '⚠️ No pude descargar eso. Intenta de nuevo en un momento.',
     'err.NO_DRAWTEXT': '⚠️ El ffmpeg del equipo donde corre el bot no sabe escribir texto. Instala ffmpeg completo (Linux: *sudo apt install ffmpeg* · Termux: *pkg install ffmpeg*) y reinicia el bot.',
+    'err.MEDIA_BIG': '⚠️ El archivo es muy pesado (máx {mb} MB). Prueba con uno más pequeño.',
+    'err.MEDIA_TIMEOUT': '⚠️ La descarga del archivo tardó demasiado. Intenta de nuevo.',
+    'err.FFMPEG_TIMEOUT': '⚠️ La conversión tardó demasiado. Prueba con un archivo más corto o pequeño.',
 
     'dl.caption': '📥 {title}\n_{bot}_',
     'dl.caption.plain': '📥 Descargado con {bot}',
@@ -70,6 +73,7 @@ module.exports = {
     // Fila de trabajos
     'queue.wait': '⏳ Estoy ocupado con otros pedidos. El tuyo está en la fila: puesto *{pos}*. Empiezo apenas se libere un lugar.',
     'queue.start': '▶️ ¡Tu turno! Ya estoy trabajando en tu pedido…',
+    'queue.full': '⏳ Ahora mismo no puedo aceptar más trabajos. Intenta de nuevo en unos minutos.',
 
     // Pedidos con palabras e IA local
     'ai.understood': '🤖 Entendí: *{cmd}*',
@@ -114,6 +118,9 @@ module.exports = {
     'err.BLOCKED': '⚠️ {platform} blocked the download. Update yt-dlp (*pip install -U yt-dlp*) and restart the bot. If it keeps failing, see the troubleshooting section of the README.',
     'err.GENERIC': '⚠️ I couldn\'t download that. Try again in a moment.',
     'err.NO_DRAWTEXT': '⚠️ The ffmpeg on the machine running the bot can\'t draw text. Install full ffmpeg (Linux: *sudo apt install ffmpeg* · Termux: *pkg install ffmpeg*) and restart the bot.',
+    'err.MEDIA_BIG': '⚠️ The file is too big (max {mb} MB). Try a smaller file.',
+    'err.MEDIA_TIMEOUT': '⚠️ Downloading the file took too long. Try again.',
+    'err.FFMPEG_TIMEOUT': '⚠️ Conversion took too long. Try a shorter or smaller file.',
 
     'dl.caption': '📥 {title}\n_{bot}_',
     'dl.caption.plain': '📥 Downloaded with {bot}',
@@ -146,6 +153,7 @@ module.exports = {
     // Job queue
     'queue.wait': '⏳ I\'m busy with other requests. Yours is in line: position *{pos}*. I\'ll start as soon as a spot frees up.',
     'queue.start': '▶️ Your turn! I\'m working on your request now…',
+    'queue.full': '⏳ I cannot accept more jobs right now. Try again in a few minutes.',
 
     // Requests in words and local AI
     'ai.understood': '🤖 Got it: *{cmd}*',

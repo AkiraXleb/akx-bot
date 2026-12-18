@@ -1,9 +1,8 @@
 // Conexión con WhatsApp y enrutador de mensajes → comandos
 const crypto = require('crypto');
 const path = require('path');
-const readline = require('readline');
 const pino = require('pino');
-const qrcode = require('qrcode-terminal');
+const { createConnection } = require('./connection');
 
 const config = require('../config');
 const chats = require('./chats');
@@ -18,6 +17,7 @@ const aichat = require('./aichat');
 const assistant = require('./assistant');
 const ai = require('../lib/ai');
 const { extractUrl } = require('../lib/downloader');
+const { downloadLimited } = require('./media');
 const { unwrap, getText, quotedText, docFlag, asDocument } = require('./messages');
 const { loadCommands, buildHelp, suggest } = require('./commands');
 const { makeT, lookup } = require('./i18n');
@@ -37,14 +37,17 @@ async function loadBaileys() {
 /**
  * Devuelve la función que atiende cada mensaje. Está separada de la conexión para poder probarla.
  */
-function createHandler({ baileys, commands = loadCommands(), chatStore = chats, log = logger, ext = extensions.load() }) {
+function createHandler({ baileys, commands = loadCommands(), chatStore = chats, log = logger, ext = extensions.load(), own = ownMessages(baileys) }) {
   const langOf = (jid) => (chatStore.getLang && chatStore.getLang(jid)) || config.DEFAULT_LANG;
-  jobs.setLimit(config.MAX_PARALLEL_JOBS);
-  const own = ownMessages(baileys);
+  jobs.setLimit(config.MAX_PARALLEL_JOBS, config.MAX_QUEUED_JOBS);
+  const received = new Set();
   // "La IA está apagada": en modo conversación se avisa como mucho una vez cada 5 minutos por chat
   const lastAiWarning = new Map();
   const mayWarn = (jid) => {
     const now = Date.now();
+    if (lastAiWarning.size > 500) for (const [key, at] of lastAiWarning) {
+      if (now - at >= 5 * 60 * 1000) lastAiWarning.delete(key);
+    }
     if (now - (lastAiWarning.get(jid) || 0) < 5 * 60 * 1000) return false;
     lastAiWarning.set(jid, now);
     return true;
@@ -61,6 +64,13 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
     if (!chatStore.isPrivateChat(jid)) {
       try { shared = Boolean(ext.accepts && ext.gate && ext.accepts(jid)); } catch {}
       if (!shared) return;
+    }
+    // WhatsApp puede reenviar una notificación después de reconectar.
+    if (msg.key.id) {
+      const id = JSON.stringify([jid, msg.key.participant || '', Boolean(msg.key.fromMe), msg.key.id]);
+      if (received.has(id)) return;
+      received.add(id);
+      if (received.size > 4096) received.delete(received.values().next().value);
     }
 
     // Quién escribe: en privado es el chat; en otros chats, el participante (con su número si WhatsApp lo da)
@@ -169,6 +179,7 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
         res = await assistant.ask({ jid, text: question, lang, list: commands.list, conversation, mediaType: target?.type });
       } catch (e) {
         console.error('IA:', e.message);
+        if (e.code === 'AI_BUSY') return say(t('queue.full'));
         if (conversation && !mayWarn(jid)) return; // no repetir el aviso en cada mensaje
         return say(t('ai.down'));
       } finally {
@@ -243,8 +254,9 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
         send,
         reply: (t) => send({ text: t }),
         react: (emoji) => sock.sendMessage(jid, { react: { text: emoji, key: msg.key } }),
-        download: (target) =>
-          baileys.downloadMediaMessage(target, 'buffer', {}, { logger: log, reuploadRequest: sock.updateMediaMessage }),
+        download: (target) => downloadLimited(baileys, target, { logger: log, reuploadRequest: sock.updateMediaMessage }, {
+          limit: config.MAX_VIDEO_BYTES, timeoutMs: config.MEDIA_TIMEOUT_MS,
+        }),
         tracked,
         stats,
         // IA local: ctx.ai.ask('pregunta') responde (o ejecuta el comando que pida, ya validado). Lo usa .ia
@@ -264,7 +276,12 @@ function createHandler({ baileys, commands = loadCommands(), chatStore = chats, 
       if (cmd.heavy && !ratelimit.allow(shared ? `${jid}|${senders[0]}` : jid, config.RATE_LIMIT_PER_MIN)) return ctx.reply(ctx.t('ratelimit'));
 
       try {
-        await cmd.run(ctx);
+        if (cmd.heavy) {
+          // Reserva el lugar antes de descargar o convertir cualquier archivo.
+          await tracked(async () => {
+            if (cmd.always || chatStore.isActive(jid)) await cmd.run(ctx);
+          });
+        } else await cmd.run(ctx);
       } catch (e) {
         console.error(`Error en .${cmd.name}:`, e.message);
         const msgText = e.i18n ? ctx.t(e.i18n, e.vars) : e.friendly || ctx.t('oops', { cmd: cmd.name });
@@ -312,104 +329,34 @@ function ownMessages(baileys) {
   return { has: (id) => Boolean(id) && ids.has(id), wrap };
 }
 
-function ask(q) {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  return new Promise((res) => rl.question(q, (a) => { rl.close(); res(a.trim()); }));
+let connection;
+let starting;
+
+function startBot({ onTerminal } = {}) {
+  if (starting) return starting;
+  starting = (async () => {
+    const baileys = await loadBaileys();
+    const own = ownMessages(baileys);
+    const handler = createHandler({ baileys, own });
+    connection = createConnection({
+      baileys, logger, authDir: path.join(__dirname, '..', 'auth'), handle: handler, onTerminal,
+      onOpen: () => reminders.start(
+        () => {
+          const sock = connection.getSocket();
+          return sock ? own.wrap(sock) : null;
+        },
+        (r) => r.text,
+        (jid) => chats.isPrivateChat(jid) && chats.isActive(jid)
+      ),
+    });
+    await connection.start();
+  })();
+  return starting;
 }
 
-let pairingRequested = false;
-let useQr = false;
-let savedNumber = '';
-let handler;
-let currentSock = null;
-
-async function startBot() {
-  const baileys = await loadBaileys();
-  handler = handler || createHandler({ baileys });
-  const { state, saveCreds } = await baileys.useMultiFileAuthState(path.join(__dirname, '..', 'auth'));
-
-  // Se pregunta ANTES de conectar, para no perder el primer aviso de WhatsApp
-  let pairNumber = null;
-  // ¿Ya hay sesión? "registered" solo queda en true al vincular con código; al vincular con QR
-  // queda en false aunque la sesión sea válida, por eso también se mira "me" (la cuenta ya vinculada).
-  const loggedIn = Boolean(state.creds.registered || state.creds.me?.id);
-  // En segundo plano (pm2, sin consola) nadie puede escribir el número: se usa BOT_NUMBER o el QR en los logs
-  const interactive = Boolean(process.stdin.isTTY);
-  if (!loggedIn && !pairingRequested && !useQr && !interactive && !process.env.BOT_NUMBER && !savedNumber) {
-    console.log('⚠️ El bot no está vinculado y está corriendo en segundo plano. Ciérralo (detener.bat) y abre vincular.bat.');
-    useQr = true;
-  }
-  if (!loggedIn && !pairingRequested && !useQr) {
-    pairNumber = savedNumber || (process.env.BOT_NUMBER || await ask(
-      '\n📱 Número del WhatsApp del bot con código de país (ej: 56912345678)\n   (deja vacío para usar QR): '
-    )).replace(/\D/g, '');
-    if (!pairNumber) useQr = true;
-    savedNumber = pairNumber;
-    if (pairNumber) console.log('⏳ Conectando con WhatsApp para pedir el código...');
-  }
-  const { version } = await baileys.fetchLatestBaileysVersion();
-
-  const sock = baileys.makeWASocket({
-    version,
-    auth: state,
-    logger,
-    browser: baileys.Browsers.ubuntu('Chrome'), // el código de vinculación exige un navegador reconocido
-    syncFullHistory: false,
-  });
-
-  sock.ev.on('creds.update', saveCreds);
-
-  // Se pide el código cuando el socket ya está listo (cuando llegaría el QR)
-  async function requestCode() {
-    pairingRequested = true;
-    try {
-      const code = await sock.requestPairingCode(pairNumber);
-      console.log(`\n🔑 Tu código: ${code.match(/.{1,4}/g).join('-')}`);
-      console.log('En WhatsApp: Dispositivos vinculados > Vincular dispositivo > "Vincular con número de teléfono" y escribe el código.\n');
-    } catch (e) {
-      console.log(`\n⚠️ WhatsApp rechazó el código (${e.message}). Revisa el número o espera unos minutos.`);
-      console.log('   Mientras, puedes vincular con este QR desde otra pantalla:');
-      useQr = true;
-      pairingRequested = false;
-    }
-  }
-
-  sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
-    if (qr && pairNumber && !pairingRequested && !useQr) {
-      requestCode();
-      return;
-    }
-    if (qr && !pairingRequested) {
-      console.log('\nEscanea este QR en WhatsApp > Dispositivos vinculados > Vincular dispositivo:\n');
-      qrcode.generate(qr, { small: true });
-    }
-    if (connection === 'open') {
-      currentSock = sock;
-      // Los recordatorios guardan el texto ya listo en el idioma del chat
-      reminders.start(() => currentSock, (r) => r.text);
-    }
-    if (connection === 'open') console.log('✅ Bot conectado. En un chat privado escribe ".akx on" para activarlo.');
-    if (connection === 'close') {
-      const code = lastDisconnect?.error?.output?.statusCode;
-      if (code === baileys.DisconnectReason.loggedOut) {
-        console.log('❌ Sesión cerrada. Borra la carpeta "auth" y vuelve a vincular.');
-      } else {
-        console.log('🔄 Reconectando...');
-        startBot();
-      }
-    }
-  });
-
-  sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify') return;
-    for (const msg of messages) {
-      try {
-        await handler(sock, msg);
-      } catch (e) {
-        console.error('Error:', e.message);
-      }
-    }
-  });
+async function stopBot() {
+  await starting;
+  await connection?.stop();
 }
 
-module.exports = { startBot, createHandler, loadBaileys };
+module.exports = { startBot, stopBot, createHandler, loadBaileys };

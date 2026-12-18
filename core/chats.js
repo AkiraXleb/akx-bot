@@ -1,21 +1,21 @@
 // Chats donde el bot está activado con ".akx on" (se guardan para que sobrevivan reinicios)
-const fs = require('fs');
 const path = require('path');
+const { readJson, writeJson, isRecord } = require('./json-store');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const CHATS_FILE = path.join(DATA_DIR, 'chats.json');
 
-let active = new Set();
-try { active = new Set(JSON.parse(fs.readFileSync(CHATS_FILE, 'utf8'))); } catch {}
+let active = new Set(readJson(CHATS_FILE, [], (v) => Array.isArray(v) && v.every((j) => typeof j === 'string')));
 
 // Idioma de cada chat (".lang en")
 const LANGS_FILE = path.join(DATA_DIR, 'langs.json');
-let langs = {};
-try { langs = JSON.parse(fs.readFileSync(LANGS_FILE, 'utf8')); } catch {}
+let langs = readJson(LANGS_FILE, {}, isRecord);
 
-function save() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(CHATS_FILE, JSON.stringify([...active], null, 2));
+function updateActive(jid, enabled) {
+  const next = new Set(active);
+  if (enabled) next.add(jid); else next.delete(jid);
+  writeJson(CHATS_FILE, [...next]);
+  active = next;
 }
 
 // Chats privados
@@ -27,12 +27,12 @@ module.exports = {
   isPrivateChat,
   isActive: (jid) => active.has(jid),
   count: () => active.size,
-  enable: (jid) => { active.add(jid); save(); },
-  disable: (jid) => { active.delete(jid); save(); },
+  enable: (jid) => updateActive(jid, true),
+  disable: (jid) => updateActive(jid, false),
   getLang: (jid) => langs[jid] || null,
   setLang: (jid, lang) => {
-    langs[jid] = lang;
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(LANGS_FILE, JSON.stringify(langs, null, 2));
+    const next = { ...langs, [jid]: lang };
+    writeJson(LANGS_FILE, next);
+    langs = next;
   },
 };

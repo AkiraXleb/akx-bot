@@ -1,18 +1,16 @@
 // Recordatorios (".recuerda 30m sacar la ropa"). Se guardan en data/reminders.json para sobrevivir reinicios.
-const fs = require('fs');
 const path = require('path');
+const { randomUUID, createHash } = require('crypto');
+const { readJson, writeJson } = require('./json-store');
 
 const FILE = path.join(__dirname, '..', 'data', 'reminders.json');
 const MAX_PER_CHAT = 20;
-let list = [];
-try { list = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch {}
+let list = readJson(FILE, [], (v) => Array.isArray(v)).filter((r) =>
+  r && typeof r.id === 'string' && typeof r.jid === 'string' && Number.isFinite(r.at) && typeof r.text === 'string');
 
-function save() {
-  if (process.env.NODE_TEST_CONTEXT) return;
-  try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE, JSON.stringify(list, null, 2));
-  } catch {}
+function save(next) {
+  if (!process.env.NODE_TEST_CONTEXT) writeJson(FILE, next);
+  list = next;
 }
 
 // "30m", "2h", "1d", "90s", "1h30m" → milisegundos (null si no se entiende)
@@ -28,8 +26,7 @@ function parseDelay(s) {
 
 function add(jid, at, text, label = text) {
   if (list.filter((r) => r.jid === jid).length >= MAX_PER_CHAT) return false;
-  list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), jid, at, text, label });
-  save();
+  save([...list, { id: randomUUID(), jid, at, text, label }]);
   return true;
 }
 
@@ -39,30 +36,45 @@ function remove(jid, index) {
   const mine = ofChat(jid);
   const r = mine[index];
   if (!r) return null;
-  list = list.filter((x) => x.id !== r.id);
-  save();
+  save(list.filter((x) => x.id !== r.id));
   return r;
 }
 
 // Revisa cada 15 s y manda los que ya vencieron. getSock() devuelve la conexión actual.
 let loop = null;
-function start(getSock, format) {
-  if (loop) return;
-  loop = setInterval(async () => {
-    const now = Date.now();
-    const due = list.filter((r) => r.at <= now);
-    if (!due.length) return;
-    const sock = getSock();
-    if (!sock) return;
+let delivering = false;
+async function deliverDue(getSock, format, canSend, now = Date.now()) {
+  if (delivering) return;
+  delivering = true;
+  try {
+    const due = list.filter((r) => r.at <= now).sort((a, b) => a.at - b.at);
     for (const r of due) {
+      if (!canSend(r.jid) || !list.some((x) => x.id === r.id)) continue;
+      const sock = getSock();
+      if (!sock) break;
       try {
-        await sock.sendMessage(r.jid, { text: format(r) });
-        list = list.filter((x) => x.id !== r.id);
-      } catch {}
+        // Se reutiliza el mismo ID si la conexión cae al confirmar el envío.
+        const messageId = '3EB0' + createHash('sha256').update(r.id).digest('hex').slice(0, 18).toUpperCase();
+        await sock.sendMessage(r.jid, { text: format(r) }, { messageId });
+      } catch {
+        continue;
+      }
+      const next = list.filter((x) => x.id !== r.id);
+      try { save(next); } catch (e) {
+        // No volver a enviarlo durante este proceso si falló solo el guardado.
+        list = next;
+        console.error('⚠️ No pude guardar el recordatorio enviado:', e.code || 'error');
+      }
     }
-    save();
+  } finally { delivering = false; }
+}
+
+function start(getSock, format, canSend) {
+  if (loop) return;
+  loop = setInterval(() => {
+    deliverDue(getSock, format, canSend).catch((e) => console.error('⚠️ Recordatorios:', e.message));
   }, 15000);
   loop.unref?.();
 }
 
-module.exports = { parseDelay, add, ofChat, remove, start, MAX_PER_CHAT };
+module.exports = { parseDelay, add, ofChat, remove, start, deliverDue, MAX_PER_CHAT };
